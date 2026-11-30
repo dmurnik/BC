@@ -1,75 +1,3 @@
-// #include "../Headers/Headers.h"
-
-// #define SENSOR_FIRST_PINOUT 2
-// #define SENSOR_SECOND_PINOUT 3
-
-// #define AUTO_STATE_IDLE       0
-// #define AUTO_STATE_S1_FIRST   1
-// #define AUTO_STATE_S2_FIRST   2
-// #define AUTO_STATE_COUNTED    3
-
-// volatile uint8_t autoState = AUTO_STATE_IDLE;
-
-// void sensorsInitialize() {
-//   pinMode(SENSOR_FIRST_PINOUT, INPUT_PULLUP);
-//   pinMode(SENSOR_SECOND_PINOUT, INPUT_PULLUP);
-
-//   attachInterrupt(digitalPinToInterrupt(SENSOR_FIRST_PINOUT), counterSensorFirst, FALLING);
-//   attachInterrupt(digitalPinToInterrupt(SENSOR_SECOND_PINOUT), counterSensorSecondary, FALLING);
-// }
-
-// void counterSensorFirst() {
-//   if (autoState == AUTO_STATE_S1_FIRST) {
-//     autoState = AUTO_STATE_IDLE;
-//     return;
-//   }
-//   if (autoState == AUTO_STATE_IDLE) {
-//     if (digitalRead(SENSOR_SECOND_PINOUT) == HIGH) {
-//       autoState = AUTO_STATE_S1_FIRST;
-//     }
-//     return;
-//   }
-//   else if (autoState == AUTO_STATE_S2_FIRST) {
-//     if (digitalRead(SENSOR_SECOND_PINOUT) == LOW) {
-//         autoState = AUTO_STATE_COUNTED;
-//         counterSensorHandleBackward();
-//     }
-//   }
-// }
-
-// void counterSensorSecondary() {
-//   if (autoState == AUTO_STATE_S2_FIRST) {
-//     autoState = AUTO_STATE_IDLE;
-//     return;
-//   }
-//   if (autoState == AUTO_STATE_IDLE) {
-//     if (digitalRead(SENSOR_FIRST_PINOUT) == HIGH) {
-//       autoState = AUTO_STATE_S2_FIRST;
-//     }
-//     return;
-//   }
-//   else if (autoState == AUTO_STATE_S1_FIRST) {
-//     if (digitalRead(SENSOR_FIRST_PINOUT) == LOW) {
-//       autoState = AUTO_STATE_COUNTED;
-//       counterSensorHandleForward();
-//     }
-//   }
-// }
-
-// void counterSensorHandleForward() {
-//   totalizerDirectValueAdd();
-//   totalizerCommonValueAdd();
-//   autoState = AUTO_STATE_IDLE;
-// }
-
-// void counterSensorHandleBackward() {
-//   totalizerReverseValueAdd();
-//   totalizerCommonValueAdd();
-//   autoState = AUTO_STATE_IDLE;
-// }
-
-// Code with helping ai:
-
 #include "../Headers/Headers.h"
 
 volatile uint8_t manualState = MANUAL_STATE_IDLE;
@@ -77,6 +5,13 @@ volatile uint8_t autoState = AUTO_STATE_IDLE;
 
 volatile uint8_t counterMode = COUNTER_MODE_AUTO;
 volatile uint8_t counterManualDirection = COUNTER_DIR_FORWARD;
+
+static volatile int64_t lastInterruptTimeS1 = 0;
+static volatile int64_t lastInterruptTimeS2 = 0;
+static volatile int64_t stateEnterTimeUs = 0;
+
+const int64_t DEBOUNCE_TIME_US = 15000;   // 15 мс антидребезг (отсекает дребезг входа и выхода)
+const int64_t STATE_TIMEOUT_US = 1000000; // 1 секунда: если второй датчик не сработал, сброс в IDLE
 
 void IRAM_ATTR counterSensorHandleForward() {
     totalizerDirectValueAdd();
@@ -101,15 +36,20 @@ void IRAM_ATTR counterSensorHandleManual() {
 }
 
 void IRAM_ATTR counterSensorFirst() {
-    if (autoState == AUTO_STATE_S1_FIRST) {
+    int64_t now = esp_timer_get_time();
+    if (now - lastInterruptTimeS1 < DEBOUNCE_TIME_US) return;
+    lastInterruptTimeS1 = now;
+
+    // Если предыдущее незавершенное состояние зависло дольше 1 секунды — сбрасываем его
+    if (autoState != AUTO_STATE_IDLE && (now - stateEnterTimeUs > STATE_TIMEOUT_US)) {
         autoState = AUTO_STATE_IDLE;
-        return;
     }
+
     if (autoState == AUTO_STATE_IDLE) {
         if (digitalRead(SENSOR_SECOND_PINOUT) == HIGH) {
             autoState = AUTO_STATE_S1_FIRST;
+            stateEnterTimeUs = now;
         }
-        return;
     }
     else if (autoState == AUTO_STATE_S2_FIRST) {
         if (digitalRead(SENSOR_SECOND_PINOUT) == LOW) {
@@ -120,15 +60,20 @@ void IRAM_ATTR counterSensorFirst() {
 }
 
 void IRAM_ATTR counterSensorSecondary() {
-    if (autoState == AUTO_STATE_S2_FIRST) {
+    int64_t now = esp_timer_get_time();
+    if (now - lastInterruptTimeS2 < DEBOUNCE_TIME_US) return;
+    lastInterruptTimeS2 = now;
+
+    // Если предыдущее незавершенное состояние зависло дольше 1 секунды — сбрасываем его
+    if (autoState != AUTO_STATE_IDLE && (now - stateEnterTimeUs > STATE_TIMEOUT_US)) {
         autoState = AUTO_STATE_IDLE;
-        return;
     }
+
     if (autoState == AUTO_STATE_IDLE) {
         if (digitalRead(SENSOR_FIRST_PINOUT) == HIGH) {
             autoState = AUTO_STATE_S2_FIRST;
+            stateEnterTimeUs = now;
         }
-        return;
     }
     else if (autoState == AUTO_STATE_S1_FIRST) {
         if (digitalRead(SENSOR_FIRST_PINOUT) == LOW) {
@@ -139,6 +84,10 @@ void IRAM_ATTR counterSensorSecondary() {
 }
 
 void IRAM_ATTR counterSensorFirstManual() {
+    int64_t now = esp_timer_get_time();
+    if (now - lastInterruptTimeS1 < DEBOUNCE_TIME_US) return;
+    lastInterruptTimeS1 = now;
+
     if (counterManualDirection == COUNTER_DIR_FORWARD) {
         switch (manualState) {
             case MANUAL_STATE_IDLE:    manualState = MANUAL_STATE_WAIT_S2; break;
@@ -155,6 +104,10 @@ void IRAM_ATTR counterSensorFirstManual() {
 }
 
 void IRAM_ATTR counterSensorSecondaryManual() {
+    int64_t now = esp_timer_get_time();
+    if (now - lastInterruptTimeS2 < DEBOUNCE_TIME_US) return;
+    lastInterruptTimeS2 = now;
+
     if (counterManualDirection == COUNTER_DIR_FORWARD) {
         switch (manualState) {
             case MANUAL_STATE_IDLE:    manualState = MANUAL_STATE_WRONG; break;

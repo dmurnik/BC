@@ -3,10 +3,6 @@
 
 portMUX_TYPE modbusMux = portMUX_INITIALIZER_UNLOCKED;
 
-/*
-Element (9):
-[0] - slave address;, [2] - baudrate;, [4] - totalize 0 - GENERAL;, [6] - totalize 1 - FORWARD;, [8] - totalize 2 - REVERSE;
-*/
 uint16_t au16data[length] = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };
 
 int modbusBaudrateListIndex = 3;
@@ -18,7 +14,6 @@ bool modbusSettingsNeedRestart = true;
 byte modbusSlaveAddressValueCurrent = 0;
 unsigned long modbusBaudrateValueCurrent = 0;
 
-// Используем актуальный конструктор с передачей аппаратного Serial1
 Modbus slave(modbusSlaveAddressValueCurrent, Serial1, modbusPin);
 
 void modbusInitialize() {

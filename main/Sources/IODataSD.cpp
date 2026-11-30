@@ -5,6 +5,7 @@ deviceDataChar deviceDataCharObject;
 deviceDataShadow deviceDataShadowObject;
 
 volatile bool deviceDataObjectIsBusy = true;
+volatile bool watchdogRefreshRequested = false;
 
 volatile uint32_t autSvdTim = 0;  // Timer for autosave settings.
 unsigned long intervalSD = 1000;  // Timer for write data FRAM.
@@ -89,9 +90,9 @@ char* totalizerReverseReturn() {
 }
 
 void IRAM_ATTR totalizerCommonValueAdd() {
-  if (!deviceDataObjectIsBusy) deviceDataObjectIsBusy = true;
+  deviceDataObjectIsBusy = true;
   deviceDataObject.totalizerCommon++;
-  watchdogTimeSignalRefresh = millis();
+  watchdogRefreshRequested = true;
 }
 
 void totalizerCommonValueReset() {
@@ -101,9 +102,9 @@ void totalizerCommonValueReset() {
 }
 
 void IRAM_ATTR totalizerDirectValueAdd() {
-  if (!deviceDataObjectIsBusy) deviceDataObjectIsBusy = true;
+  deviceDataObjectIsBusy = true;
   deviceDataObject.totalizerDirect++;
-  watchdogTimeSignalRefresh = millis();
+  watchdogRefreshRequested = true;
 }
 
 void totalizerDirectValueReset() {
@@ -114,9 +115,9 @@ void totalizerDirectValueReset() {
 }
 
 void IRAM_ATTR totalizerReverseValueAdd() {
-  if (!deviceDataObjectIsBusy) deviceDataObjectIsBusy = true;
+  deviceDataObjectIsBusy = true;
   deviceDataObject.totalizerReverse++;
-  watchdogTimeSignalRefresh = millis();
+  watchdogRefreshRequested = true;
 }
 
 void totalizerReverseValueReset() {
@@ -153,8 +154,6 @@ char* deviceConfigurationModbusSlaveAddressGet() {
 }
 
 void IODataSDInitialize() {
-  // Wire.begin() теперь вызывается в main.cpp до инициализации дисплея и FRAM
-
   IODataSDFileRead(deviceDataObject.totalizerCommon, 0);
   IODataSDFileRead(deviceDataObject.totalizerDirect, 4);
   IODataSDFileRead(deviceDataObject.totalizerReverse, 8);
@@ -165,7 +164,7 @@ void IODataSDInitialize() {
   IODataSensorStateRead(deviceDataObject.modbusParity, 22);
   
   if (deviceDataObject.modbusParity > 2) deviceDataObject.modbusParity = 1; // по умолчанию Even
-  if (deviceDataObject.modbusBaudrate == 0 || deviceDataObject.modbusBaudrate > 115200) deviceDataObject.modbusBaudrate = 9600; // защита при чистой FRAM
+  if (deviceDataObject.modbusBaudrate == 0 || deviceDataObject.modbusBaudrate > 115200) deviceDataObject.modbusBaudrate = 9600;
   if (deviceDataObject.modbusSlaveAddress == 0 || deviceDataObject.modbusSlaveAddress > 247) deviceDataObject.modbusSlaveAddress = 1;
 
   deviceDataShadowObject.resetRequestExternal = true;
@@ -188,6 +187,10 @@ void IODataSDFileWritePeriodically() {
 }
 
 void IODataWatchdogHandler() {
+  if (watchdogRefreshRequested) {
+    watchdogRefreshRequested = false;
+    watchdogTimeSignalRefresh = millis();
+  }
   if (millis() - watchdogTimeSignalRefresh >= watchdogTimeout) {
     deviceDataObjectIsBusy = false;
   }
