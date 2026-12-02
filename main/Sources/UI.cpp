@@ -560,11 +560,12 @@ void UIButtonsHandler() {
         if (buttonStatus[BUTTON_RIGHT] == LOW) {
             UIDisplayDelay();
             if (UIDisplayMenuItemsObject.settingsIndexSelection == 0) {
-                modbusBaudrateListIndex++;
-                if (modbusBaudrateListIndex >= modbusBaudrateListIndexLimit) modbusBaudrateListIndex = 0;
-                deviceDataObject.modbusBaudrate = modbusBaudrateList[modbusBaudrateListIndex];
-                modbusSettingsNeedRestart = true;
-                modbusHandlerReloader();
+                if (modbusBaudrateListIndex < modbusBaudrateListIndexLimit - 1) {
+                    modbusBaudrateListIndex++;
+                    deviceDataObject.modbusBaudrate = modbusBaudrateList[modbusBaudrateListIndex];
+                    modbusSettingsNeedRestart = true;
+                    modbusHandlerReloader();
+                }
             }
             else if (UIDisplayMenuItemsObject.settingsIndexSelection == 1) {
                 modbusSlaveAddressAdd();
@@ -581,11 +582,12 @@ void UIButtonsHandler() {
         if (buttonStatus[BUTTON_LEFT] == LOW) {
             UIDisplayDelay();
             if (UIDisplayMenuItemsObject.settingsIndexSelection == 0) {
-                modbusBaudrateListIndex--;
-                if (modbusBaudrateListIndex < 0) modbusBaudrateListIndex = modbusBaudrateListIndexLimit - 1;
-                deviceDataObject.modbusBaudrate = modbusBaudrateList[modbusBaudrateListIndex];
-                modbusSettingsNeedRestart = true;
-                modbusHandlerReloader();
+                if (modbusBaudrateListIndex > 0) {
+                    modbusBaudrateListIndex--;
+                    deviceDataObject.modbusBaudrate = modbusBaudrateList[modbusBaudrateListIndex];
+                    modbusSettingsNeedRestart = true;
+                    modbusHandlerReloader();
+                }
             }
             else if (UIDisplayMenuItemsObject.settingsIndexSelection == 1) {
                 modbusSlaveAddressReduce();
@@ -593,13 +595,14 @@ void UIButtonsHandler() {
                 modbusHandlerReloader();
             }
             else if (UIDisplayMenuItemsObject.settingsIndexSelection == 2) {
-                deviceDataObject.modbusParity = (deviceDataObject.modbusParity + 2) % 3; // -1 по модулю 3
+                deviceDataObject.modbusParity = (deviceDataObject.modbusParity + 2) % 3;
                 modbusSettingsNeedRestart = true;
                 modbusHandlerReloader();
-            }
+                       }
             UIDisplayNeedClear = true;
         }
         if (buttonStatus[BUTTON_OK] == LOW) {
+
             UIDisplayDelay();
             if (UIDisplayMenuItemsObject.settingsIndexSelection == 3) {  // Пункт "Back"
                 UIDisplaySectionListObject = sectionMenu;
