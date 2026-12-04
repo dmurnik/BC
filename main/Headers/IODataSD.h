@@ -12,6 +12,8 @@ struct deviceData {
   unsigned long modbusBaudrate;
   unsigned long modbusSlaveAddress;
   volatile uint8_t modbusParity; // 0=None, 1=Even, 2=Odd
+  volatile uint8_t ethDhcp;      // 1=DHCP, 0=Static
+  volatile uint8_t ethIp[4];     // Статический IP
 };
 extern deviceData deviceDataObject;
 
@@ -62,5 +64,6 @@ const char* deviceConfigurationModbusParityGet();
 void IODataSDInitialize();
 void IODataSDFileWritePeriodically();
 void IODataWatchdogHandler();
-
+char* deviceConfigurationEthIpGet();
+const char* deviceConfigurationEthModeGet();
 #endif

@@ -162,11 +162,21 @@ void IODataSDInitialize() {
   IODataSensorStateRead(counterMode, 20);
   IODataSensorStateRead(counterManualDirection, 21);
   IODataSensorStateRead(deviceDataObject.modbusParity, 22);
-  
+    
   if (deviceDataObject.modbusParity > 2) deviceDataObject.modbusParity = 1; // по умолчанию Even
   if (deviceDataObject.modbusBaudrate == 0 || deviceDataObject.modbusBaudrate > 115200) deviceDataObject.modbusBaudrate = 9600;
   if (deviceDataObject.modbusSlaveAddress == 0 || deviceDataObject.modbusSlaveAddress > 247) deviceDataObject.modbusSlaveAddress = 1;
-
+IODataSensorStateRead(deviceDataObject.ethDhcp, 23);
+  for (int i = 0; i < 4; i++) {
+    IODataSensorStateRead(deviceDataObject.ethIp[i], 24 + i);
+  }
+  if (deviceDataObject.ethDhcp > 1) deviceDataObject.ethDhcp = 1; // По умолчанию DHCP
+  if (deviceDataObject.ethIp[0] == 0 || deviceDataObject.ethIp[0] == 255) {
+    deviceDataObject.ethIp[0] = 192;
+    deviceDataObject.ethIp[1] = 168;
+    deviceDataObject.ethIp[2] = 1;
+    deviceDataObject.ethIp[3] = 100;
+  }
   deviceDataShadowObject.resetRequestExternal = true;
 }
 
@@ -181,6 +191,10 @@ void IODataSDFileWritePeriodically() {
     IODataSensorStateWrite(counterMode, 20);
     IODataSensorStateWrite(counterManualDirection, 21);
     IODataSensorStateWrite(deviceDataObject.modbusParity, 22);
+    IODataSensorStateWrite(deviceDataObject.ethDhcp, 23);
+    for (int i = 0; i < 4; i++) {
+      IODataSensorStateWrite(deviceDataObject.ethIp[i], 24 + i);
+    }
 
     autSvdTim = currentMillisSaved;
   }
@@ -203,4 +217,16 @@ const char* deviceConfigurationModbusParityGet() {
     case 2: return "Odd";
     default: return "?";
   }
+}
+
+static char ethIpBuffer[20];
+
+char* deviceConfigurationEthIpGet() {
+  IPAddress ip = ethGetCurrentIp();
+  snprintf(ethIpBuffer, sizeof(ethIpBuffer), "%u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3]);
+  return ethIpBuffer;
+}
+
+const char* deviceConfigurationEthModeGet() {
+  return (deviceDataObject.ethDhcp == 1) ? "DHCP" : "Static";
 }

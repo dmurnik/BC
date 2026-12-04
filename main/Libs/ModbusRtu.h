@@ -61,7 +61,7 @@ typedef struct
     uint16_t u16CoilsNo;   /*!< Number of coils or registers to access */
     uint16_t *au16reg;     /*!< Pointer to memory image in master */
 }
-modbus_t;
+ModbusRTU_t;
 
 enum
 {
@@ -89,11 +89,11 @@ enum MESSAGE
 /**
  * @enum MB_FC
  * @brief
- * Modbus function codes summary.
+ * ModbusRTU function codes summary.
  * These are the implement function codes either for Master or for Slave.
  *
  * @see also fctsupported
- * @see also modbus_t
+ * @see also ModbusRTU_t
  */
 enum MB_FC
 {
@@ -149,12 +149,12 @@ const unsigned char fctsupported[] =
 #define  MAX_BUFFER  64	//!< maximum size for the communication buffer in bytes
 
 /**
- * @class Modbus
+ * @class ModbusRTU
  * @brief
- * Arduino class library for communicating with Modbus devices over
+ * Arduino class library for communicating with ModbusRTU devices over
  * USB/RS232/485 (via RTU protocol).
  */
-class Modbus
+class ModbusRTU
 {
 private:
     Stream *port; //!< Pointer to Stream class object (Either HardwareSerial or SoftwareSerial)
@@ -188,13 +188,13 @@ private:
     void buildException( uint8_t u8exception ); // build exception message
 
 public:
-    Modbus(uint8_t u8id, Stream& port, uint8_t u8txenpin =0);
+    ModbusRTU(uint8_t u8id, Stream& port, uint8_t u8txenpin =0);
 
     void start();
     void setTimeOut( uint16_t u16timeOut); //!<write communication watch-dog timer
     uint16_t getTimeOut(); //!<get communication watch-dog timer value
     boolean getTimeOutState(); //!<get communication watch-dog timer state
-    int8_t query( modbus_t telegram ); //!<only for master
+    int8_t query( ModbusRTU_t telegram ); //!<only for master
     int8_t poll(); //!<cyclic poll for master
     int8_t poll( uint16_t *regs, uint8_t u8size ); //!<cyclic poll for slave
     uint16_t getInCnt(); //!<number of incoming messages
@@ -211,8 +211,8 @@ public:
     //
     // Deprecated functions
 
-    // Deprecated: Use constructor: "Modbus m(0,Serial,0)" instead.
-    Modbus(uint8_t u8id=0, uint8_t u8serno=0, uint8_t u8txenpin=0) __attribute__((deprecated));
+    // Deprecated: Use constructor: "ModbusRTU m(0,Serial,0)" instead.
+    ModbusRTU(uint8_t u8id=0, uint8_t u8serno=0, uint8_t u8txenpin=0) __attribute__((deprecated));
 
     // Deprecated: Use "start()" instead.
     template<typename T_Stream>
@@ -239,10 +239,10 @@ public:
  * For software serial through RS232C/RS485 set port to a SoftwareSerial object
  * that you have already constructed.
  *
- * ModbusRtu needs a pin for flow control only for RS485 mode. Pins 0 and 1
+ * ModbusRTURtu needs a pin for flow control only for RS485 mode. Pins 0 and 1
  * cannot be used.
  *
- * First call begin() on your serial port, and then start up ModbusRtu by
+ * First call begin() on your serial port, and then start up ModbusRTURtu by
  * calling start(). You can choose the line speed and other port parameters
  * by passing the appropriate values to the port's begin() function.
  *
@@ -251,7 +251,7 @@ public:
  * @param u8txenpin pin for txen RS-485 (=0 means USB/RS232C mode)
  * @ingroup setup
  */
-Modbus::Modbus(uint8_t u8id, Stream& port, uint8_t u8txenpin)
+ModbusRTU::ModbusRTU(uint8_t u8id, Stream& port, uint8_t u8txenpin)
 {
     this->port = &port;
     this->u8id = u8id;
@@ -267,15 +267,15 @@ Modbus::Modbus(uint8_t u8id, Stream& port, uint8_t u8txenpin)
  * DEPRECATED constructor for a Master/Slave.
  *
  * THIS CONSTRUCTOR IS ONLY PROVIDED FOR BACKWARDS COMPATIBILITY.
- * USE Modbus(uint8_t, T_Stream&, uint8_t) INSTEAD.
+ * USE ModbusRTU(uint8_t, T_Stream&, uint8_t) INSTEAD.
  *
  * @param u8id   node address 0=master, 1..247=slave
  * @param u8serno  serial port used 0..3 (ignored for software serial)
  * @param u8txenpin pin for txen RS-485 (=0 means USB/RS232C mode)
  * @ingroup setup
- * @overload Modbus::Modbus(uint8_t u8id, T_Stream& port, uint8_t u8txenpin)
+ * @overload ModbusRTU::ModbusRTU(uint8_t u8id, T_Stream& port, uint8_t u8txenpin)
  */
-Modbus::Modbus(uint8_t u8id, uint8_t u8serno, uint8_t u8txenpin)
+ModbusRTU::ModbusRTU(uint8_t u8id, uint8_t u8serno, uint8_t u8txenpin)
 {
     this->u8id = u8id;
     this->u8txenpin = u8txenpin;
@@ -317,11 +317,11 @@ Modbus::Modbus(uint8_t u8id, uint8_t u8serno, uint8_t u8txenpin)
  * Call this AFTER calling begin() on the serial port, typically within setup().
  *
  * (If you call this function, then you should NOT call any of
- * ModbusRtu's own begin() functions.)
+ * ModbusRTURtu's own begin() functions.)
  *
  * @ingroup setup
  */
-void Modbus::start()
+void ModbusRTU::start()
 {
     if (u8txenpin > 1)   // pin 0 & pin 1 are reserved for RX/TX
     {
@@ -338,17 +338,17 @@ void Modbus::start()
 
 /**
  * @brief
- * DEPRECATED Install a serial port, begin() it, and start ModbusRtu.
+ * DEPRECATED Install a serial port, begin() it, and start ModbusRTURtu.
  *
  * ONLY PROVIDED FOR BACKWARDS COMPATIBILITY.
- * USE Serial.begin(<baud rate>); FOLLOWED BY Modbus.start() INSTEAD.
+ * USE Serial.begin(<baud rate>); FOLLOWED BY ModbusRTU.start() INSTEAD.
  *
  * @param install_port pointer to SoftwareSerial or HardwareSerial class object
  * @param u32speed     baud rate, in standard increments (300..115200)
  * @ingroup setup
  */
 template<typename T_Stream>
-void Modbus::begin(T_Stream* install_port, long u32speed)
+void ModbusRTU::begin(T_Stream* install_port, long u32speed)
 {
     port = install_port;
     install_port->begin(u32speed);
@@ -358,10 +358,10 @@ void Modbus::begin(T_Stream* install_port, long u32speed)
 
 /**
  * @brief
- * DEPRECATED. Install a serial port, begin() it, and start ModbusRtu.
+ * DEPRECATED. Install a serial port, begin() it, and start ModbusRTURtu.
  *
  * ONLY PROVIDED FOR BACKWARDS COMPATIBILITY.
- * USE Serial.begin(<baud rate>); FOLLOWED BY Modbus.start() INSTEAD.
+ * USE Serial.begin(<baud rate>); FOLLOWED BY ModbusRTU.start() INSTEAD.
  *
  * @param install_port  pointer to SoftwareSerial or HardwareSerial class object
  * @param u32speed      baud rate, in standard increments (300..115200)
@@ -369,7 +369,7 @@ void Modbus::begin(T_Stream* install_port, long u32speed)
  * @ingroup setup
  */
 template<typename T_Stream>
-void Modbus::begin(T_Stream* install_port, long u32speed, uint8_t u8txenpin)
+void ModbusRTU::begin(T_Stream* install_port, long u32speed, uint8_t u8txenpin)
 {
     this->u8txenpin = u8txenpin;
     this->port = install_port;
@@ -380,16 +380,16 @@ void Modbus::begin(T_Stream* install_port, long u32speed, uint8_t u8txenpin)
 
 /**
  * @brief
- * DEPRECATED. begin() hardware serial port and start ModbusRtu.
+ * DEPRECATED. begin() hardware serial port and start ModbusRTURtu.
  *
  * ONLY PROVIDED FOR BACKWARDS COMPATIBILITY.
- * USE Serial.begin(<baud rate>); FOLLOWED BY Modbus.start() INSTEAD.
+ * USE Serial.begin(<baud rate>); FOLLOWED BY ModbusRTU.start() INSTEAD.
  *
  * @see http://arduino.cc/en/Serial/Begin#.Uy4CJ6aKlHY
  * @param speed   baud rate, in standard increments (300..115200). Default=19200
  * @ingroup setup
  */
-void Modbus::begin(long u32speed)
+void ModbusRTU::begin(long u32speed)
 {
     // !!Can ONLY do this if port ACTUALLY IS a HardwareSerial object!!
     static_cast<HardwareSerial*>(port)->begin(u32speed);
@@ -404,7 +404,7 @@ void Modbus::begin(long u32speed)
  * @param 	u8id	new slave address between 1 and 247
  * @ingroup setup
  */
-void Modbus::setID( uint8_t u8id)
+void ModbusRTU::setID( uint8_t u8id)
 {
     if (( u8id != 0) && (u8id <= 247))
     {
@@ -422,7 +422,7 @@ void Modbus::setID( uint8_t u8id)
  * @param 	uint32_t	overtime count for txend pin
  * @ingroup setup
  */
-void Modbus::setTxendPinOverTime( uint32_t u32overTime )
+void ModbusRTU::setTxendPinOverTime( uint32_t u32overTime )
 {
     this->u32overTime = u32overTime;
 }
@@ -434,7 +434,7 @@ void Modbus::setTxendPinOverTime( uint32_t u32overTime )
  * @param  u16t35   timeout in ms
  * @ingroup setup
  */
-void Modbus::setT35( uint16_t u16t35 )
+void ModbusRTU::setT35( uint16_t u16t35 )
 {
     this->u16T35 = u16t35;
 }
@@ -446,7 +446,7 @@ void Modbus::setT35( uint16_t u16t35 )
  * @return u8id	current slave address between 1 and 247
  * @ingroup setup
  */
-uint8_t Modbus::getID()
+uint8_t ModbusRTU::getID()
 {
     return this->u8id;
 }
@@ -462,7 +462,7 @@ uint8_t Modbus::getID()
  * @param time-out value (ms)
  * @ingroup setup
  */
-void Modbus::setTimeOut( uint16_t u16timeOut)
+void ModbusRTU::setTimeOut( uint16_t u16timeOut)
 {
     this->u16timeOut = u16timeOut;
 }
@@ -475,7 +475,7 @@ void Modbus::setTimeOut( uint16_t u16timeOut)
  * @return TRUE if millis() > u32timeOut
  * @ingroup loop
  */
-boolean Modbus::getTimeOutState()
+boolean ModbusRTU::getTimeOutState()
 {
     return ((unsigned long)(millis() -u32timeOut) > (unsigned long)u16timeOut);
 }
@@ -488,7 +488,7 @@ boolean Modbus::getTimeOutState()
  * @return input messages counter
  * @ingroup buffer
  */
-uint16_t Modbus::getInCnt()
+uint16_t ModbusRTU::getInCnt()
 {
     return u16InCnt;
 }
@@ -501,7 +501,7 @@ uint16_t Modbus::getInCnt()
  * @return transmitted messages counter
  * @ingroup buffer
  */
-uint16_t Modbus::getOutCnt()
+uint16_t ModbusRTU::getOutCnt()
 {
     return u16OutCnt;
 }
@@ -514,18 +514,18 @@ uint16_t Modbus::getOutCnt()
  * @return errors counter
  * @ingroup buffer
  */
-uint16_t Modbus::getErrCnt()
+uint16_t ModbusRTU::getErrCnt()
 {
     return u16errCnt;
 }
 
 /**
- * Get modbus master state
+ * Get ModbusRTU master state
  *
  * @return = 0 IDLE, = 1 WAITING FOR ANSWER
  * @ingroup buffer
  */
-uint8_t Modbus::getState()
+uint8_t ModbusRTU::getState()
 {
     return u8state;
 }
@@ -535,28 +535,28 @@ uint8_t Modbus::getState()
  *
  * @returnreturn   NO_REPLY = 255      Time-out
  * @return   EXC_FUNC_CODE = 1   Function code not available
- * @return   EXC_ADDR_RANGE = 2  Address beyond available space for Modbus registers
+ * @return   EXC_ADDR_RANGE = 2  Address beyond available space for ModbusRTU registers
  * @return   EXC_REGS_QUANT = 3  Coils or registers number beyond the available space
  * @ingroup buffer
  */
-uint8_t Modbus::getLastError()
+uint8_t ModbusRTU::getLastError()
 {
     return u8lastError;
 }
 
 /**
  * @brief
- * *** Only Modbus Master ***
- * Generate a query to an slave with a modbus_t telegram structure
+ * *** Only ModbusRTU Master ***
+ * Generate a query to an slave with a ModbusRTU_t telegram structure
  * The Master must be in COM_IDLE mode. After it, its state would be COM_WAITING.
  * This method has to be called only in loop() section.
  *
- * @see modbus_t
- * @param modbus_t  modbus telegram structure (id, fct, ...)
+ * @see ModbusRTU_t
+ * @param ModbusRTU_t  ModbusRTU telegram structure (id, fct, ...)
  * @ingroup loop
  * @todo finish function 15
  */
-int8_t Modbus::query( modbus_t telegram )
+int8_t ModbusRTU::query( ModbusRTU_t telegram )
 {
     uint8_t u8regsno, u8bytesno;
     if (u8id!=0) return -2;
@@ -643,20 +643,20 @@ int8_t Modbus::query( modbus_t telegram )
 }
 
 /**
- * @brief *** Only for Modbus Master ***
+ * @brief *** Only for ModbusRTU Master ***
  * This method checks if there is any incoming answer if pending.
  * If there is no answer, it would change Master state to COM_IDLE.
  * This method must be called only at loop section.
  * Avoid any delay() function.
  *
  * Any incoming data would be redirected to au16regs pointer,
- * as defined in its modbus_t query telegram.
+ * as defined in its ModbusRTU_t query telegram.
  *
  * @params	nothing
  * @return errors counter
  * @ingroup loop
  */
-int8_t Modbus::poll()
+int8_t ModbusRTU::poll()
 {
     // check if there is any incoming frame
 	uint8_t u8current;
@@ -727,7 +727,7 @@ int8_t Modbus::poll()
 
 /**
  * @brief
- * *** Only for Modbus Slave ***
+ * *** Only for ModbusRTU Slave ***
  * This method checks if there is any incoming query
  * Afterwards, it would shoot a validation routine plus a register query
  * Avoid any delay() function !!!!
@@ -738,7 +738,7 @@ int8_t Modbus::poll()
  * @return 0 if no query, 1..4 if communication error, >4 if correct query processed
  * @ingroup loop
  */
-int8_t Modbus::poll( uint16_t *regs, uint8_t u8size )
+int8_t ModbusRTU::poll( uint16_t *regs, uint8_t u8size )
 {
 
     au16regs = regs;
@@ -817,12 +817,12 @@ int8_t Modbus::poll( uint16_t *regs, uint8_t u8size )
 
 /**
  * @brief
- * This method moves Serial buffer data to the Modbus au8Buffer.
+ * This method moves Serial buffer data to the ModbusRTU au8Buffer.
  *
  * @return buffer size if OK, ERR_BUFF_OVERFLOW if u8BufferSize >= MAX_BUFFER
  * @ingroup buffer
  */
-int8_t Modbus::getRxBuffer()
+int8_t ModbusRTU::getRxBuffer()
 {
     boolean bBuffOverflow = false;
 
@@ -858,7 +858,7 @@ int8_t Modbus::getRxBuffer()
  * @return nothing
  * @ingroup buffer
  */
-void Modbus::sendTxBuffer()
+void ModbusRTU::sendTxBuffer()
 {
     // append CRC to message
     uint16_t u16crc = calcCRC( u8BufferSize );
@@ -906,7 +906,7 @@ void Modbus::sendTxBuffer()
  * @return uint16_t calculated CRC value for the message
  * @ingroup buffer
  */
-uint16_t Modbus::calcCRC(uint8_t u8length)
+uint16_t ModbusRTU::calcCRC(uint8_t u8length)
 {
     unsigned int temp, temp2, flag;
     temp = 0xFFFF;
@@ -937,7 +937,7 @@ uint16_t Modbus::calcCRC(uint8_t u8length)
  * @return 0 if OK, EXCEPTION if anything fails
  * @ingroup buffer
  */
-uint8_t Modbus::validateRequest()
+uint8_t ModbusRTU::validateRequest()
 {
     // check message crc vs calculated crc
     uint16_t u16MsgCRC =
@@ -1007,7 +1007,7 @@ uint8_t Modbus::validateRequest()
  * @return 0 if OK, EXCEPTION if anything fails
  * @ingroup buffer
  */
-uint8_t Modbus::validateAnswer()
+uint8_t ModbusRTU::validateAnswer()
 {
     // check message crc vs calculated crc
     uint16_t u16MsgCRC =
@@ -1051,7 +1051,7 @@ uint8_t Modbus::validateAnswer()
  *
  * @ingroup buffer
  */
-void Modbus::buildException( uint8_t u8exception )
+void ModbusRTU::buildException( uint8_t u8exception )
 {
     uint8_t u8func = au8Buffer[ FUNC ];  // get the original FUNC code
 
@@ -1068,7 +1068,7 @@ void Modbus::buildException( uint8_t u8exception )
  * @ingroup register
  * TODO: finish its implementation
  */
-void Modbus::get_FC1()
+void ModbusRTU::get_FC1()
 {
     uint8_t u8byte, i;
     u8byte = 3;
@@ -1093,7 +1093,7 @@ void Modbus::get_FC1()
  *
  * @ingroup register
  */
-void Modbus::get_FC3()
+void ModbusRTU::get_FC3()
 {
     uint8_t u8byte, i;
     u8byte = 3;
@@ -1115,7 +1115,7 @@ void Modbus::get_FC3()
  * @return u8BufferSize Response to master length
  * @ingroup discrete
  */
-int8_t Modbus::process_FC1( uint16_t *regs, uint8_t /*u8size*/ )
+int8_t ModbusRTU::process_FC1( uint16_t *regs, uint8_t /*u8size*/ )
 {
     uint8_t u8currentRegister, u8currentBit, u8bytesno, u8bitsno;
     uint8_t u8CopyBufferSize;
@@ -1169,7 +1169,7 @@ int8_t Modbus::process_FC1( uint16_t *regs, uint8_t /*u8size*/ )
  * @return u8BufferSize Response to master length
  * @ingroup register
  */
-int8_t Modbus::process_FC3( uint16_t *regs, uint8_t /*u8size*/ )
+int8_t ModbusRTU::process_FC3( uint16_t *regs, uint8_t /*u8size*/ )
 {
 
     uint8_t u8StartAdd = word( au8Buffer[ ADD_HI ], au8Buffer[ ADD_LO ] );
@@ -1201,7 +1201,7 @@ int8_t Modbus::process_FC3( uint16_t *regs, uint8_t /*u8size*/ )
  * @return u8BufferSize Response to master length
  * @ingroup discrete
  */
-int8_t Modbus::process_FC5( uint16_t *regs, uint8_t /*u8size*/ )
+int8_t ModbusRTU::process_FC5( uint16_t *regs, uint8_t /*u8size*/ )
 {
     uint8_t u8currentRegister, u8currentBit;
     uint8_t u8CopyBufferSize;
@@ -1234,7 +1234,7 @@ int8_t Modbus::process_FC5( uint16_t *regs, uint8_t /*u8size*/ )
  * @return u8BufferSize Response to master length
  * @ingroup register
  */
-int8_t Modbus::process_FC6( uint16_t *regs, uint8_t /*u8size*/ )
+int8_t ModbusRTU::process_FC6( uint16_t *regs, uint8_t /*u8size*/ )
 {
 
     uint8_t u8add = word( au8Buffer[ ADD_HI ], au8Buffer[ ADD_LO ] );
@@ -1260,7 +1260,7 @@ int8_t Modbus::process_FC6( uint16_t *regs, uint8_t /*u8size*/ )
  * @return u8BufferSize Response to master length
  * @ingroup discrete
  */
-int8_t Modbus::process_FC15( uint16_t *regs, uint8_t /*u8size*/ )
+int8_t ModbusRTU::process_FC15( uint16_t *regs, uint8_t /*u8size*/ )
 {
     uint8_t u8currentRegister, u8currentBit, u8frameByte, u8bitsno;
     uint8_t u8CopyBufferSize;
@@ -1316,7 +1316,7 @@ int8_t Modbus::process_FC15( uint16_t *regs, uint8_t /*u8size*/ )
  * @return u8BufferSize Response to master length
  * @ingroup register
  */
-int8_t Modbus::process_FC16( uint16_t *regs, uint8_t /*u8size*/ )
+int8_t ModbusRTU::process_FC16( uint16_t *regs, uint8_t /*u8size*/ )
 {
     uint8_t u8StartAdd = au8Buffer[ ADD_HI ] << 8 | au8Buffer[ ADD_LO ];
     uint8_t u8regsno = au8Buffer[ NB_HI ] << 8 | au8Buffer[ NB_LO ];

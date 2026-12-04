@@ -27,6 +27,8 @@ char* dictionaryWords[] = {
 "ABTOMATИЧECKИ",        // 21
 "BPYЧHYЮ",               // 22
 "Parity"                // 23
+"Net:",                 // 24
+"IP:"                   // 25
 };
 
 /*

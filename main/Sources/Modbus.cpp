@@ -1,6 +1,53 @@
 #include "../Libs/ModbusRtu.h"
 #include "../Headers/Headers.h"
 
+// В начало Modbus.cpp:
+byte ethMac[] = { 0xDE, 0xAD, 0xBE, 0xEF, 0xFE, 0x07 }; // Фиксированный MAC
+ModbusEthernet mbTCP;
+bool ethSettingsNeedRestart = false;
+static bool ethInitialized = false;
+static unsigned long ethLastCheck = 0;
+
+IPAddress ethGetCurrentIp() {
+  if (!ethInitialized) {
+    return IPAddress(deviceDataObject.ethIp[0], deviceDataObject.ethIp[1], deviceDataObject.ethIp[2], deviceDataObject.ethIp[3]);
+  }
+  return Ethernet.localIP();
+}
+
+void ethRestart() {
+  pinMode(W5500_RST_PIN, OUTPUT);
+  digitalWrite(W5500_RST_PIN, LOW);
+  delay(20);
+  digitalWrite(W5500_RST_PIN, HIGH);
+  delay(50);
+
+  SPI.begin(W5500_SCLK_PIN, W5500_MISO_PIN, W5500_MOSI_PIN, W5500_CS_PIN);
+  Ethernet.init(W5500_CS_PIN);
+
+  if (deviceDataObject.ethDhcp == 1) {
+    // Таймаут 2000 мс, чтобы не вешать устройство без кабеля
+    if (Ethernet.begin(ethMac, 2000, 1000) == 0) {
+      // Если DHCP не ответил — поднимаем резервный статический IP
+      IPAddress fallbackIp(deviceDataObject.ethIp[0], deviceDataObject.ethIp[1], deviceDataObject.ethIp[2], deviceDataObject.ethIp[3]);
+      Ethernet.begin(ethMac, fallbackIp);
+    }
+  } else {
+    IPAddress staticIp(deviceDataObject.ethIp[0], deviceDataObject.ethIp[1], deviceDataObject.ethIp[2], deviceDataObject.ethIp[3]);
+    Ethernet.begin(ethMac, staticIp);
+  }
+
+  if (!ethInitialized) {
+    mbTCP.server(502);
+    for (int i = 0; i < length; i++) {
+      mbTCP.addHreg(i, au16data[i]);
+    }
+    ethInitialized = true;
+  }
+  ethSettingsNeedRestart = false;
+}
+
+
 portMUX_TYPE modbusMux = portMUX_INITIALIZER_UNLOCKED;
 
 uint16_t au16data[length] = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };
@@ -14,7 +61,8 @@ bool modbusSettingsNeedRestart = true;
 byte modbusSlaveAddressValueCurrent = 0;
 unsigned long modbusBaudrateValueCurrent = 0;
 
-Modbus slave(modbusSlaveAddressValueCurrent, Serial1, modbusPin);
+ModbusRTU slave(modbusSlaveAddressValueCurrent, Serial1, modbusPin);
+
 
 void modbusInitialize() {
   deviceDataObjectIsBusy = false;
@@ -29,6 +77,7 @@ void modbusInitialize() {
 
   modbusHandlerReloader();
   modbusHandlerResponse();
+  ethRestart();
 }
 
 void modbusHandlerReloader() {
@@ -55,7 +104,7 @@ void modbusHandlerReloader() {
     else if (modbusBaudrateValueCurrent <= 4800) t35 = 10;
     else                                          t35 = 5;
     
-    slave = Modbus(modbusSlaveAddressValueCurrent, Serial1, modbusPin);
+    slave = ModbusRTU(modbusSlaveAddressValueCurrent, Serial1, modbusPin);
     slave.setT35(t35);
     slave.start();
 
@@ -70,8 +119,38 @@ void modbusHandlerReloader() {
 }
 
 void modbusHandlerListener() {
+  // 1. Обслуживаем RS-485 (Modbus RTU)
   slave.poll(au16data, length);
+
+  // 2. Обслуживаем W5500 (Modbus TCP)
+  if (ethInitialized) {
+    if (ethSettingsNeedRestart) {
+      ethRestart();
+    }
+
+    // Продление аренды DHCP раз в 5 секунд
+    if (deviceDataObject.ethDhcp == 1 && (millis() - ethLastCheck > 5000)) {
+      ethLastCheck = millis();
+      Ethernet.maintain();
+    }
+
+    // Актуализируем регистры в TCP-стеке из общего массива
+    for (int i = 0; i < length; i++) {
+      mbTCP.Hreg(i, au16data[i]);
+    }
+
+    mbTCP.task();
+
+    // Забираем изменения, если TCP-мастер записал регистры (например, сброс)
+    for (int i = 0; i < length; i++) {
+      uint16_t tcpVal = mbTCP.Hreg(i);
+      if (tcpVal != au16data[i]) {
+        au16data[i] = tcpVal;
+      }
+    }
+  }
 }
+
 
 void modbusHandlerResponse() {
   au16data[3] = (deviceDataObject.totalizerCommon >> 16) & 0xFFFF;
