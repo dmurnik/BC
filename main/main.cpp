@@ -23,6 +23,8 @@ void setup() {
   modbusInitialize();
 
   UIDisplayInitialize();
+
+  dwinInitialize();
 }
 
 void loop() {  
@@ -37,4 +39,6 @@ void loop() {
   UIButtonsHandler();
 
   UIDisplayHandler();
+
+  dwinHandler();
 }

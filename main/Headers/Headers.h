@@ -8,5 +8,6 @@
 #include "Modbus.h"
 #include "UI.h"
 #include "FirmwareData.h"
+#include "DwinDisplay.h"
 
 #endif
