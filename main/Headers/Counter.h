@@ -37,4 +37,6 @@ void counterSensorSecondaryManual();
 void counterSensorHandleForward();
 void counterSensorHandleBackward();
 void counterSensorHandleManual();
+void counterDebugHandler();
+void counterDebugReset();
 #endif

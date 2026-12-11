@@ -12,7 +12,8 @@ void setup() {
 
   // Обязательно запускаем I2C до инициализации MCP23008 и FRAM
   Wire.begin(I2C_SDA_PIN, I2C_SCL_PIN);
-  Wire.setClock(400000L);
+  Wire.setClock(400000L); // Рекомендуемые 100 кГц для помехоустойчивости
+  Wire.setTimeOut(50);
 
   MCPDisplayInitialize(0x26, 20, 4);
 
