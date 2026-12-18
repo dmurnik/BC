@@ -1,28 +1,82 @@
 #include "Headers/DwinDisplay.h"
 #include "Headers/IODataSD.h"
+#include "Headers/Modbus.h"
+#include "Headers/UI.h"
 
-// Храним последнее отправленное значение. 
-// Инициализируем максимальным числом, чтобы при старте сразу отправился текущий счет (даже если он 0)
-static uint32_t lastSentCounter = 0xFFFFFFFF;
+static uint32_t lastSentCommon  = 0xFFFFFFFF;
+static uint32_t lastSentDirect  = 0xFFFFFFFF;
+static uint32_t lastSentReverse = 0xFFFFFFFF;
+
+static portMUX_TYPE dwinMux = portMUX_INITIALIZER_UNLOCKED;
+
+static void dwinExecuteReset(uint16_t keyCode) {
+  portENTER_CRITICAL(&dwinMux);
+  if (keyCode == DWIN_KEY_RESET_DIRECT) {
+    deviceDataObject.totalizerDirect = 0;
+  } else if (keyCode == DWIN_KEY_RESET_REVERSE) {
+    deviceDataObject.totalizerReverse = 0;
+  }
+  portEXIT_CRITICAL(&dwinMux);
+
+  // Сразу обновляем регистры Modbus и перерисовываем 2004-экран, если он на главном экране
+  modbusHandlerResponse();
+  if (UIDisplaySectionListObject == sectionDefault) {
+    UIDisplayNeedClear = true;
+  }
+}
+
+static void dwinReadIncoming() {
+  // Пакет Return Key Code от DWIN имеет длину 9 байт: 5A A5 06 83 11 00 01 00 01
+  while (Serial2.available() >= 9) {
+    if (Serial2.read() != 0x5A) continue;
+    if (Serial2.peek() != 0xA5) continue;
+    Serial2.read(); // 0xA5
+
+    uint8_t dataLen = Serial2.read();
+
+    // Ждем дочитывания хвоста пакета (на 115200 бод это занимает < 1 мс)
+    unsigned long startWait = millis();
+    while (Serial2.available() < dataLen && (millis() - startWait < 10)) {
+      delayMicroseconds(50);
+    }
+    if (Serial2.available() < dataLen) return;
+
+    uint8_t cmd = Serial2.read();
+    if (cmd == 0x83 && dataLen >= 6) {
+      uint16_t vpAddr = ((uint16_t)Serial2.read() << 8) | Serial2.read();
+      uint8_t wordLen = Serial2.read();
+      uint16_t keyVal = ((uint16_t)Serial2.read() << 8) | Serial2.read();
+
+      for (int i = 5; i < dataLen; i++) {
+        Serial2.read();
+      }
+
+      if (vpAddr == DWIN_VP_RESET_BTN && wordLen >= 1) {
+        dwinExecuteReset(keyVal);
+      }
+    } else {
+      for (int i = 1; i < dataLen; i++) {
+        Serial2.read();
+      }
+    }
+  }
+}
 
 void dwinInitialize() {
-  // Используем третий аппаратный UART (Serial2)
   Serial2.begin(DWIN_BAUDRATE, SERIAL_8N1, DWIN_RX_PIN, DWIN_TX_PIN);
 }
 
 void dwinSendCounter(uint16_t vpAddress, uint32_t value) {
   uint8_t frame[10];
 
-  frame[0] = 0x5A; // Заголовок
+  frame[0] = 0x5A;
   frame[1] = 0xA5;
-  frame[2] = 0x07; // Длина хвоста (1 байт команды + 2 байта адреса + 4 байта числа)
-  frame[3] = 0x82; // Команда записи в VP
+  frame[2] = 0x07;
+  frame[3] = 0x82;
 
-  // Адрес VP (Big-Endian)
   frame[4] = (vpAddress >> 8) & 0xFF;
   frame[5] = vpAddress & 0xFF;
 
-  // Значение счетчика 4 байта (Big-Endian)
   frame[6] = (value >> 24) & 0xFF;
   frame[7] = (value >> 16) & 0xFF;
   frame[8] = (value >> 8) & 0xFF;
@@ -32,12 +86,33 @@ void dwinSendCounter(uint16_t vpAddress, uint32_t value) {
 }
 
 void dwinHandler() {
-  // Читаем актуальное значение общего счетчика (или totalizerDirect, если нужен прямой)
-  uint32_t currentCounter = deviceDataObject.totalizerCommon;
+  // 1. Проверяем нажатия на экране
+  dwinReadIncoming();
 
-  // Отправляем пакет ТОЛЬКО если значение изменилось (включая сброс в 0)
-  if (currentCounter != lastSentCounter) {
-    dwinSendCounter(DWIN_VP_COUNTER, currentCounter);
-    lastSentCounter = currentCounter;
+  // 2. Читаем текущие значения счетчиков
+  uint32_t currentCommon;
+  uint32_t currentDirect;
+  uint32_t currentReverse;
+
+  portENTER_CRITICAL(&dwinMux);
+  currentCommon  = deviceDataObject.totalizerCommon;
+  currentDirect  = deviceDataObject.totalizerDirect;
+  currentReverse = deviceDataObject.totalizerReverse;
+  portEXIT_CRITICAL(&dwinMux);
+
+  // 3. Отправляем изменившиеся значения (после сброса ноль сразу уйдет на DWIN)
+  if (currentCommon != lastSentCommon) {
+    dwinSendCounter(DWIN_VP_COUNTER_COMMON, currentCommon);
+    lastSentCommon = currentCommon;
+  }
+
+  if (currentDirect != lastSentDirect) {
+    dwinSendCounter(DWIN_VP_COUNTER_DIRECT, currentDirect);
+    lastSentDirect = currentDirect;
+  }
+
+  if (currentReverse != lastSentReverse) {
+    dwinSendCounter(DWIN_VP_COUNTER_REVERSE, currentReverse);
+    lastSentReverse = currentReverse;
   }
 }
