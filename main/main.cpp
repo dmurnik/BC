@@ -15,9 +15,11 @@ void setup() {
   Wire.setClock(400000L); // Рекомендуемые 100 кГц для помехоустойчивости
   Wire.setTimeOut(50);
 
-  MCPDisplayInitialize(0x26, 20, 4);
-
   IODataSDInitialize();
+
+  dwinInitialize();
+
+  MCPDisplayInitialize(0x26, 20, 4);
 
   sensorsInitialize();
 
@@ -25,7 +27,7 @@ void setup() {
 
   UIDisplayInitialize();
 
-  dwinInitialize();
+  
 }
 
 void loop() {  

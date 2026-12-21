@@ -1,34 +1,31 @@
 #include "../Libs/ModbusRtu.h"
 #include "../Headers/Headers.h"
 
-// В начало Modbus.cpp:
-byte ethMac[] = { 0xDE, 0xAD, 0xBE, 0xEF, 0xFE, 0x07 }; // Фиксированный MAC
+byte ethMac[] = { 0xDE, 0xAD, 0xBE, 0xEF, 0xFE, 0x07 };
 ModbusEthernet mbTCP;
 bool ethSettingsNeedRestart = false;
 static bool ethInitialized = false;
 static unsigned long ethLastCheck = 0;
+static IPAddress cachedIp(0, 0, 0, 0);
+static EthernetLinkStatus lastLinkStatus = Unknown;
 
-IPAddress ethGetCurrentIp() {
-  if (!ethInitialized) {
-    return IPAddress(deviceDataObject.ethIp[0], deviceDataObject.ethIp[1], deviceDataObject.ethIp[2], deviceDataObject.ethIp[3]);
-  }
-  return Ethernet.localIP();
+bool ethIsConnected() {
+  if (!ethInitialized) return false;
+  if (Ethernet.hardwareStatus() == EthernetNoHardware) return false;
+  return (Ethernet.linkStatus() == LinkON);
 }
 
-void ethRestart() {
-  pinMode(W5500_RST_PIN, OUTPUT);
-  digitalWrite(W5500_RST_PIN, LOW);
-  delay(20);
-  digitalWrite(W5500_RST_PIN, HIGH);
-  delay(50);
+IPAddress ethGetCurrentIp() {
+  if (!ethIsConnected() || cachedIp == IPAddress(0, 0, 0, 0)) {
+    return IPAddress(0, 0, 0, 0);
+  }
+  return cachedIp;
+}
 
-  SPI.begin(W5500_SCLK_PIN, W5500_MISO_PIN, W5500_MOSI_PIN, W5500_CS_PIN);
-  Ethernet.init(W5500_CS_PIN);
-
+// Вспомогательная функция: запрашивает IP по DHCP или ставит Static БЕЗ аппаратного сброса W5500
+static void ethConfigureNetwork() {
   if (deviceDataObject.ethDhcp == 1) {
-    // Таймаут 2000 мс, чтобы не вешать устройство без кабеля
-    if (Ethernet.begin(ethMac, 2000, 1000) == 0) {
-      // Если DHCP не ответил — поднимаем резервный статический IP
+    if (Ethernet.begin(ethMac, 4000, 1000) == 0) {
       IPAddress fallbackIp(deviceDataObject.ethIp[0], deviceDataObject.ethIp[1], deviceDataObject.ethIp[2], deviceDataObject.ethIp[3]);
       Ethernet.begin(ethMac, fallbackIp);
     }
@@ -36,6 +33,41 @@ void ethRestart() {
     IPAddress staticIp(deviceDataObject.ethIp[0], deviceDataObject.ethIp[1], deviceDataObject.ethIp[2], deviceDataObject.ethIp[3]);
     Ethernet.begin(ethMac, staticIp);
   }
+  cachedIp = Ethernet.localIP();
+}
+
+void ethRestart() {
+  // Аппаратный сброс делаем ТОЛЬКО один раз при старте устройства
+  if (!ethInitialized) {
+    pinMode(W5500_RST_PIN, OUTPUT);
+    digitalWrite(W5500_RST_PIN, LOW);
+    delay(20);
+    digitalWrite(W5500_RST_PIN, HIGH);
+    delay(150);
+
+    SPI.begin(W5500_SCLK_PIN, W5500_MISO_PIN, W5500_MOSI_PIN, W5500_CS_PIN);
+    Ethernet.init(W5500_CS_PIN);
+  }
+
+  if (Ethernet.hardwareStatus() != EthernetNoHardware) {
+    // При первом старте ждем до 1.5 сек, вдруг кабель уже воткнут
+    if (!ethInitialized) {
+      unsigned long linkWait = millis();
+      while (Ethernet.linkStatus() == LinkOFF && (millis() - linkWait < 1500)) {
+        delay(50);
+      }
+    }
+
+    if (Ethernet.linkStatus() == LinkON) {
+      ethConfigureNetwork();
+    } else {
+      cachedIp = IPAddress(0, 0, 0, 0);
+    }
+  } else {
+    cachedIp = IPAddress(0, 0, 0, 0);
+  }
+
+  lastLinkStatus = Ethernet.linkStatus();
 
   if (!ethInitialized) {
     mbTCP.server(502);
@@ -46,7 +78,6 @@ void ethRestart() {
   }
   ethSettingsNeedRestart = false;
 }
-
 
 portMUX_TYPE modbusMux = portMUX_INITIALIZER_UNLOCKED;
 
@@ -62,7 +93,6 @@ byte modbusSlaveAddressValueCurrent = 0;
 unsigned long modbusBaudrateValueCurrent = 0;
 
 ModbusRTU slave(modbusSlaveAddressValueCurrent, Serial1, modbusPin);
-
 
 void modbusInitialize() {
   deviceDataObjectIsBusy = false;
@@ -97,13 +127,13 @@ void modbusHandlerReloader() {
       default: parityConfig = SERIAL_8E1; break;
     }
     Serial1.begin(modbusBaudrateValueCurrent, parityConfig, MODBUS_RX_PIN, MODBUS_TX_PIN);
-    
+
     uint16_t t35;
     if      (modbusBaudrateValueCurrent <= 1200) t35 = 40;
     else if (modbusBaudrateValueCurrent <= 2400) t35 = 20;
     else if (modbusBaudrateValueCurrent <= 4800) t35 = 10;
     else                                          t35 = 5;
-    
+
     slave = ModbusRTU(modbusSlaveAddressValueCurrent, Serial1, modbusPin);
     slave.setT35(t35);
     slave.start();
@@ -128,29 +158,58 @@ void modbusHandlerListener() {
       ethRestart();
     }
 
-    // Продление аренды DHCP раз в 5 секунд
-    if (deviceDataObject.ethDhcp == 1 && (millis() - ethLastCheck > 5000)) {
+    if (Ethernet.hardwareStatus() == EthernetNoHardware) {
+      return;
+    }
+
+    EthernetLinkStatus currentLink = Ethernet.linkStatus();
+
+    // Реакция на втыкание и выдергивание кабеля (без аппаратного сброса RST!)
+    if (currentLink != lastLinkStatus) {
+      static unsigned long linkChangeTimer = 0;
+      if (linkChangeTimer == 0) {
+        linkChangeTimer = millis(); // Засекаем момент изменения линка
+      } else if (millis() - linkChangeTimer >= 500) {
+        // Состояние держится стабильно 500 мс — применяем
+        linkChangeTimer = 0;
+        lastLinkStatus = currentLink;
+
+        if (currentLink == LinkON) {
+          ethConfigureNetwork();
+        } else {
+          cachedIp = IPAddress(0, 0, 0, 0);
+        }
+      }
+    }
+
+    // Продление аренды DHCP и обновление кэша IP раз в 5 секунд
+    if (millis() - ethLastCheck > 5000) {
       ethLastCheck = millis();
-      Ethernet.maintain();
+      if (deviceDataObject.ethDhcp == 1 && currentLink == LinkON) {
+        Ethernet.maintain();
+      }
+      if (currentLink == LinkON) {
+        cachedIp = Ethernet.localIP();
+      }
     }
 
-    // Актуализируем регистры в TCP-стеке из общего массива
-    for (int i = 0; i < length; i++) {
-      mbTCP.Hreg(i, au16data[i]);
-    }
+    // Обслуживаем TCP-сокеты ТОЛЬКО при наличии кабеля и полученного IP
+    if (currentLink == LinkON && cachedIp != IPAddress(0, 0, 0, 0)) {
+      for (int i = 0; i < length; i++) {
+        mbTCP.Hreg(i, au16data[i]);
+      }
 
-    mbTCP.task();
+      mbTCP.task();
 
-    // Забираем изменения, если TCP-мастер записал регистры (например, сброс)
-    for (int i = 0; i < length; i++) {
-      uint16_t tcpVal = mbTCP.Hreg(i);
-      if (tcpVal != au16data[i]) {
-        au16data[i] = tcpVal;
+      for (int i = 0; i < length; i++) {
+        uint16_t tcpVal = mbTCP.Hreg(i);
+        if (tcpVal != au16data[i]) {
+          au16data[i] = tcpVal;
+        }
       }
     }
   }
 }
-
 
 void modbusHandlerResponse() {
   au16data[3] = (deviceDataObject.totalizerCommon >> 16) & 0xFFFF;

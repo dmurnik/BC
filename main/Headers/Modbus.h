@@ -16,6 +16,7 @@
 
 extern bool ethSettingsNeedRestart;
 IPAddress ethGetCurrentIp();
+bool ethIsConnected();
 void ethRestart();
 
 extern uint16_t au16data[length];
@@ -27,6 +28,7 @@ extern bool modbusSettingsNeedRestart;
 
 extern byte modbusSlaveAddressValueCurrent;
 extern uint32_t modbusBaudrateValueCurrent;
+
 
 void modbusInitialize();
 

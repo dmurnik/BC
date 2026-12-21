@@ -3,9 +3,11 @@
 #include "Headers/Modbus.h"
 #include "Headers/UI.h"
 
-static uint32_t lastSentCommon  = 0xFFFFFFFF;
-static uint32_t lastSentDirect  = 0xFFFFFFFF;
-static uint32_t lastSentReverse = 0xFFFFFFFF;
+static uint32_t lastSentCommon   = 0xFFFFFFFF;
+static uint32_t lastSentDirect   = 0xFFFFFFFF;
+static uint32_t lastSentReverse  = 0xFFFFFFFF;
+static uint16_t lastSentRtuAddr  = 0xFFFF;
+static char     lastSentTcpStr[24] = {0};
 
 static portMUX_TYPE dwinMux = portMUX_INITIALIZER_UNLOCKED;
 
@@ -18,7 +20,6 @@ static void dwinExecuteReset(uint16_t keyCode) {
   }
   portEXIT_CRITICAL(&dwinMux);
 
-  // Сразу обновляем регистры Modbus и перерисовываем 2004-экран, если он на главном экране
   modbusHandlerResponse();
   if (UIDisplaySectionListObject == sectionDefault) {
     UIDisplayNeedClear = true;
@@ -26,7 +27,6 @@ static void dwinExecuteReset(uint16_t keyCode) {
 }
 
 static void dwinReadIncoming() {
-  // Пакет Return Key Code от DWIN имеет длину 9 байт: 5A A5 06 83 11 00 01 00 01
   while (Serial2.available() >= 9) {
     if (Serial2.read() != 0x5A) continue;
     if (Serial2.peek() != 0xA5) continue;
@@ -34,7 +34,6 @@ static void dwinReadIncoming() {
 
     uint8_t dataLen = Serial2.read();
 
-    // Ждем дочитывания хвоста пакета (на 115200 бод это занимает < 1 мс)
     unsigned long startWait = millis();
     while (Serial2.available() < dataLen && (millis() - startWait < 10)) {
       delayMicroseconds(50);
@@ -85,6 +84,43 @@ void dwinSendCounter(uint16_t vpAddress, uint32_t value) {
   Serial2.write(frame, 10);
 }
 
+void dwinSendUint16(uint16_t vpAddress, uint16_t value) {
+  uint8_t frame[8];
+
+  frame[0] = 0x5A;
+  frame[1] = 0xA5;
+  frame[2] = 0x05;
+  frame[3] = 0x82;
+
+  frame[4] = (vpAddress >> 8) & 0xFF;
+  frame[5] = vpAddress & 0xFF;
+
+  frame[6] = (value >> 8) & 0xFF;
+  frame[7] = value & 0xFF;
+
+  Serial2.write(frame, 8);
+}
+
+void dwinSendText(uint16_t vpAddress, const char* text, uint8_t maxLen) {
+  if (maxLen > 32) maxLen = 32;
+
+  uint8_t frame[6 + 32];
+  frame[0] = 0x5A;
+  frame[1] = 0xA5;
+  frame[2] = 3 + maxLen;
+  frame[3] = 0x82;
+
+  frame[4] = (vpAddress >> 8) & 0xFF;
+  frame[5] = vpAddress & 0xFF;
+
+  memset(&frame[6], 0x00, maxLen);
+  size_t textLen = strlen(text);
+  if (textLen > maxLen) textLen = maxLen;
+  memcpy(&frame[6], text, textLen);
+
+  Serial2.write(frame, 6 + maxLen);
+}
+
 void dwinHandler() {
   // 1. Проверяем нажатия на экране
   dwinReadIncoming();
@@ -100,7 +136,7 @@ void dwinHandler() {
   currentReverse = deviceDataObject.totalizerReverse;
   portEXIT_CRITICAL(&dwinMux);
 
-  // 3. Отправляем изменившиеся значения (после сброса ноль сразу уйдет на DWIN)
+  // 3. Отправляем изменившиеся значения счетчиков
   if (currentCommon != lastSentCommon) {
     dwinSendCounter(DWIN_VP_COUNTER_COMMON, currentCommon);
     lastSentCommon = currentCommon;
@@ -114,5 +150,30 @@ void dwinHandler() {
   if (currentReverse != lastSentReverse) {
     dwinSendCounter(DWIN_VP_COUNTER_REVERSE, currentReverse);
     lastSentReverse = currentReverse;
+  }
+
+  // 4 и 5. Проверяем изменения настроек сети и RTU раз в 500 мс
+  static unsigned long lastNetUpdate = 0;
+  if (millis() - lastNetUpdate >= 500) {
+    lastNetUpdate = millis();
+
+    uint16_t currentRtuAddr = (uint16_t)deviceDataObject.modbusSlaveAddress;
+    if (currentRtuAddr != lastSentRtuAddr) {
+      dwinSendUint16(DWIN_VP_MODBUS_RTU_ADDR, currentRtuAddr);
+      lastSentRtuAddr = currentRtuAddr;
+    }
+
+    char currentTcpStr[24];
+    if (ethIsConnected()) {
+      IPAddress ip = ethGetCurrentIp();
+      snprintf(currentTcpStr, sizeof(currentTcpStr), "%u.%u.%u.%u:502", ip[0], ip[1], ip[2], ip[3]);
+    } else {
+      snprintf(currentTcpStr, sizeof(currentTcpStr), "No cable");
+    }
+
+    if (strcmp(currentTcpStr, lastSentTcpStr) != 0) {
+      dwinSendText(DWIN_VP_MODBUS_TCP_STR, currentTcpStr, 24);
+      strncpy(lastSentTcpStr, currentTcpStr, sizeof(lastSentTcpStr));
+    }
   }
 }

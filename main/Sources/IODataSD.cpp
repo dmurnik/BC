@@ -413,6 +413,10 @@ const char* deviceConfigurationModbusParityGet() {
 static char ethIpBuffer[20];
 
 char* deviceConfigurationEthIpGet() {
+  if (!ethIsConnected()) {
+    snprintf(ethIpBuffer, sizeof(ethIpBuffer), "No cable");
+    return ethIpBuffer;
+  }
   IPAddress ip = ethGetCurrentIp();
   snprintf(ethIpBuffer, sizeof(ethIpBuffer), "%u.%u.%u.%u", ip[0], ip[1], ip[2], ip[3]);
   return ethIpBuffer;

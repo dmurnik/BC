@@ -345,8 +345,6 @@ void MCPDisplayCommandSend(byte cmd) {
 }
 
 void MCPDisplayDataSend(byte data) {
-  modbusHandlerListener();
-
   mcp.digitalWrite(MCP_RS, HIGH);    // We tell the display that we are sending a data.
   MCPDisplayWriteBits(data >> 4);    // Send the high-order 4 bits of the command.
   MCPDisplayWriteBits(data & 0x0F);  // Send the low-order 4 bits of the command.
