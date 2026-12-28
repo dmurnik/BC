@@ -335,336 +335,293 @@ void UIDisplayMenuCountMode() {
         MCPDisplayPrintUTF(sel ? dictionaryWords[0] : "  ");
         MCPDisplayCursorSet(2, 2);
         if (counterManualDirection == COUNTER_DIR_FORWARD) {
-            MCPDisplayPrintUTF(dictionaryWords[18]);
-        } else {
-            MCPDisplayPrintUTF(dictionaryWords[19]);
-        }
-        MCPDisplayPrintUTF("                    ");
-    } else {
-        MCPDisplayPrintUTF("                    ");
-    }
-
-    {
-        int backIndex = (counterMode == COUNTER_MODE_AUTO) ? 1 : 2;
-        bool sel = (UIDisplayMenuItemsObject.settingsIndexSelection == backIndex);
-        MCPDisplayCursorSet(0, 3);
-        MCPDisplayPrintUTF(sel ? dictionaryWords[0] : "  ");
-        MCPDisplayCursorSet(2, 3);
-        MCPDisplayPrintUTF(dictionaryWords[8]);
-    }
+MCPDisplayPrintUTF(dictionaryWords[18]);
+} else {
+MCPDisplayPrintUTF(dictionaryWords[19]);
 }
-
+MCPDisplayPrintUTF("                    ");
+} else {
+MCPDisplayPrintUTF("                    ");
+}
+{
+int backIndex = (counterMode == COUNTER_MODE_AUTO) ? 1 : 2;
+bool sel = (UIDisplayMenuItemsObject.settingsIndexSelection == backIndex);
+MCPDisplayCursorSet(0, 3);
+MCPDisplayPrintUTF(sel ? dictionaryWords[0] : "  ");
+MCPDisplayCursorSet(2, 3);
+MCPDisplayPrintUTF(dictionaryWords[8]);
+}
+}
 void UIDisplayMenuTotalizersSelectedRequestReset() {
-    if (UIDisplayNeedClear == true) {
-        UIDisplayClear();
-
-        MCPDisplayCursorSet(1, 0);
-        MCPDisplayPrintUTF(dictionaryWords[9]);
-        MCPDisplayCursorSet(7, 0);
-        MCPDisplayPrintUTF(dictionaryWords[6]);
-
-        MCPDisplayCursorSet(0, 1);
-        MCPDisplayPrintUTF(dictionaryWords[10]);
-
-        MCPDisplayCursorSet(18, 1);
-        MCPDisplayPrintUTF(dictionaryWords[17]);
-
-        MCPDisplayCursorSet(0, 2);
-        MCPDisplayPrintUTF(dictionaryWords[12]);
-        MCPDisplayCursorSet(0, 3);
-        MCPDisplayPrintUTF(dictionaryWords[13]);
-
-        if (UIDisplayMenuItemsObject.settingsIndexTotalizersSelected == 1) {
-            MCPDisplayCursorSet(17, 1);
-            MCPDisplayPrintUTF(dictionaryWords[18]);
-        }
-        else if (UIDisplayMenuItemsObject.settingsIndexTotalizersSelected == 2) {
-            MCPDisplayCursorSet(17, 1);
-            MCPDisplayPrintUTF(dictionaryWords[19]);
-        }
-
-        UIDisplayNeedClear = false;
-    }
-
-    UIDisplayMenuItemsObject.settingsIndexLimit = 1;
-
-    switch (UIDisplayMenuItemsObject.settingsIndexSelection)
-    {
-    case 0:
-        MCPDisplayCursorSet(0, 2);
-        MCPDisplayPrintUTF(dictionaryWords[0]);
-        MCPDisplayCursorSet(2, 2);
-        MCPDisplayPrintUTF(dictionaryWords[12]);
-        break;
-    case 1:
-        MCPDisplayCursorSet(0, 3);
-        MCPDisplayPrintUTF(dictionaryWords[0]);
-        MCPDisplayCursorSet(2, 3);
-        MCPDisplayPrintUTF(dictionaryWords[13]);
-        break;
-    }
+if (UIDisplayNeedClear == true) {
+UIDisplayClear();
+MCPDisplayCursorSet(1, 0);
+MCPDisplayPrintUTF(dictionaryWords[9]);
+MCPDisplayCursorSet(7, 0);
+MCPDisplayPrintUTF(dictionaryWords[6]);
+MCPDisplayCursorSet(0, 1);
+MCPDisplayPrintUTF(dictionaryWords[10]);
+MCPDisplayCursorSet(18, 1);
+MCPDisplayPrintUTF(dictionaryWords[17]);
+MCPDisplayCursorSet(0, 2);
+MCPDisplayPrintUTF(dictionaryWords[12]);
+MCPDisplayCursorSet(0, 3);
+MCPDisplayPrintUTF(dictionaryWords[13]);
+if (UIDisplayMenuItemsObject.settingsIndexTotalizersSelected == 1) {
+MCPDisplayCursorSet(17, 1);
+MCPDisplayPrintUTF(dictionaryWords[18]);
 }
-
+else if (UIDisplayMenuItemsObject.settingsIndexTotalizersSelected == 2) {
+MCPDisplayCursorSet(17, 1);
+MCPDisplayPrintUTF(dictionaryWords[19]);
+}
+UIDisplayNeedClear = false;
+}
+UIDisplayMenuItemsObject.settingsIndexLimit = 1;
+switch (UIDisplayMenuItemsObject.settingsIndexSelection)
+{
+case 0:
+MCPDisplayCursorSet(0, 2);
+MCPDisplayPrintUTF(dictionaryWords[0]);
+MCPDisplayCursorSet(2, 2);
+MCPDisplayPrintUTF(dictionaryWords[12]);
+break;
+case 1:
+MCPDisplayCursorSet(0, 3);
+MCPDisplayPrintUTF(dictionaryWords[0]);
+MCPDisplayCursorSet(2, 3);
+MCPDisplayPrintUTF(dictionaryWords[13]);
+break;
+}
+}
 void UIDisplayMenuTotalizersSelectedReset() {
-    switch (UIDisplayMenuItemsObject.settingsIndexTotalizersSelected)
-    {
-    case 0:
-        totalizerCommonValueReset();
-        UIDisplaySectionListObject = sectionMenuTotalizers;
-        break;
-    case 1:
-        totalizerDirectValueReset();
-        UIDisplaySectionListObject = sectionMenuTotalizers;
-        break;
-    case 2:
-        totalizerReverseValueReset();
-        UIDisplaySectionListObject = sectionMenuTotalizers;
-        break;
-    }
+switch (UIDisplayMenuItemsObject.settingsIndexTotalizersSelected)
+{
+case 0:
+totalizerCommonValueReset();
+UIDisplaySectionListObject = sectionMenuTotalizers;
+break;
+case 1:
+totalizerDirectValueReset();
+UIDisplaySectionListObject = sectionMenuTotalizers;
+break;
+case 2:
+totalizerReverseValueReset();
+UIDisplaySectionListObject = sectionMenuTotalizers;
+break;
 }
-
+}
 void UIDisplayHandler() {
-    switch (UIDisplaySectionListObject)
-    {
-    case sectionDefault:
-        UIDisplayDefault();
-        break;
-    case sectionMenu:
-        UIDisplayMenuMain();
-        break;
-    case sectionMenuConnections:
-        UIDisplayMenuConnection();
-        break;
-    case sectionMenuTotalizers:
-        UIDisplayMenuTotalizers();
-        break;
-    case sectionMenuTotalizersSelectedRequestReset:
-        UIDisplayMenuTotalizersSelectedRequestReset();
-        break;
-    case sectionMenuInformations:
-        UIDisplayMenuInformation();
-        break;
-    case sectionMenuCountMode:
-        UIDisplayMenuCountMode();
-        break;
-    case sectionVoid:
-        UIDisplayToVoidAndBack();
-        break;
-    }
+switch (UIDisplaySectionListObject)
+{
+case sectionDefault:
+UIDisplayDefault();
+break;
+case sectionMenu:
+UIDisplayMenuMain();
+break;
+case sectionMenuConnections:
+UIDisplayMenuConnection();
+break;
+case sectionMenuTotalizers:
+UIDisplayMenuTotalizers();
+break;
+case sectionMenuTotalizersSelectedRequestReset:
+UIDisplayMenuTotalizersSelectedRequestReset();
+break;
+case sectionMenuInformations:
+UIDisplayMenuInformation();
+break;
+case sectionMenuCountMode:
+UIDisplayMenuCountMode();
+break;
+case sectionVoid:
+UIDisplayToVoidAndBack();
+break;
+}
 }
 void UIButtonsHandler() {
-    buttonStatus[BUTTON_RIGHT] = digitalRead(PIN_RIGHT);
-    buttonStatus[BUTTON_UP] = digitalRead(PIN_UP);
-    buttonStatus[BUTTON_OK] = digitalRead(PIN_OK);
-    buttonStatus[BUTTON_LEFT] = digitalRead(PIN_LEFT);
-    buttonStatus[BUTTON_DOWN] = digitalRead(PIN_DOWN);
-
-    switch (UIDisplaySectionListObject)
-    {
-    case sectionDefault:
-        if (buttonStatus[BUTTON_OK] == LOW) {
-            UIDisplayDelay();
-            UIDisplaySectionListObject = sectionMenu;
-            UIDisplayNeedClear = true;
-        }
-        if (buttonStatus[BUTTON_UP] == LOW && buttonStatus[BUTTON_DOWN] == LOW && buttonStatus[BUTTON_RIGHT] == LOW && buttonStatus[BUTTON_LEFT] == LOW) {
-            UIDisplayDelay();
-            UIDisplaySectionListObject = sectionVoid;
-            UIDisplayNeedClear = true;
-        }
-        break;
-    case sectionMenu:
-        if (buttonStatus[BUTTON_UP] == LOW) {
-            UIDisplayDelay();
-            if (UIDisplayMenuItemsObject.settingsIndexSelection > 0) {
-                UIDisplayMenuItemsObject.settingsIndexSelection--;
-            } else {
-                UIDisplayMenuItemsObject.settingsIndexSelection = UIDisplayMenuItemsObject.settingsIndexLimit;
-            }
-            UIDisplayNeedClear = true;
-        }
-        if (buttonStatus[BUTTON_DOWN] == LOW) {
-            UIDisplayDelay();
-            if (UIDisplayMenuItemsObject.settingsIndexSelection < UIDisplayMenuItemsObject.settingsIndexLimit) {
-                UIDisplayMenuItemsObject.settingsIndexSelection++;
-            } else {
-                UIDisplayMenuItemsObject.settingsIndexSelection = 0;
-                UIDisplayMenuItemsObject.scrollOffset = 0;
-            }
-            UIDisplayNeedClear = true;
-        }
-        if (buttonStatus[BUTTON_OK] == LOW) {
-            UIDisplayDelay();
-            switch (UIDisplayMenuItemsObject.settingsIndexSelection) {
-            case 0: UIDisplaySectionListObject = sectionMenuConnections; break;
-            case 1: UIDisplaySectionListObject = sectionMenuTotalizers; break;
-            case 2: UIDisplaySectionListObject = sectionMenuInformations; break;
-            case 3: UIDisplaySectionListObject = sectionMenuCountMode; break;
-            case 4: UIDisplaySectionListObject = sectionDefault; break;
-            }
-            UIDisplayMenuItemsObject.settingsIndexSelection = 0;
-            UIDisplayMenuItemsObject.scrollOffset = 0;
-            UIDisplayNeedClear = true;
-        }
-        break;
-    case sectionMenuConnections:
-        if (ipEditMode) {
-            if (buttonStatus[BUTTON_UP] == LOW) {
-                UIDisplayDelay();
-                deviceDataObject.ethIp[ipOctetIndex] = deviceDataObject.ethIp[ipOctetIndex] + 1;
-                UIDisplayNeedClear = true;
-            }
-            if (buttonStatus[BUTTON_DOWN] == LOW) {
-                UIDisplayDelay();
-                deviceDataObject.ethIp[ipOctetIndex] = deviceDataObject.ethIp[ipOctetIndex] - 1;
-                UIDisplayNeedClear = true;
-            }
-            if (buttonStatus[BUTTON_RIGHT] == LOW) {
-                UIDisplayDelay();
-                ipOctetIndex = (ipOctetIndex + 1) % 4;
-                UIDisplayNeedClear = true;
-            }
-            if (buttonStatus[BUTTON_LEFT] == LOW) {
-                UIDisplayDelay();
-                ipOctetIndex = (ipOctetIndex + 3) % 4;
-                UIDisplayNeedClear = true;
-            }
-            if (buttonStatus[BUTTON_OK] == LOW) {
-                UIDisplayDelay();
-                ipEditMode = false;
-                ethSettingsNeedRestart = true;
-                UIDisplayNeedClear = true;
-            }
-            break;
-        }
-
-        if (buttonStatus[BUTTON_UP] == LOW) {
-            UIDisplayDelay();
-            if (UIDisplayMenuItemsObject.settingsIndexSelection > 0) UIDisplayMenuItemsObject.settingsIndexSelection--;
-            else UIDisplayMenuItemsObject.settingsIndexSelection = UIDisplayMenuItemsObject.settingsIndexLimit;
-            UIDisplayNeedClear = true;
-        }
-        if (buttonStatus[BUTTON_DOWN] == LOW) {
-            UIDisplayDelay();
-            if (UIDisplayMenuItemsObject.settingsIndexSelection < UIDisplayMenuItemsObject.settingsIndexLimit) UIDisplayMenuItemsObject.settingsIndexSelection++;
-            else { UIDisplayMenuItemsObject.settingsIndexSelection = 0; UIDisplayMenuItemsObject.scrollOffset = 0; }
-            UIDisplayNeedClear = true;
-        }
-        if (buttonStatus[BUTTON_RIGHT] == LOW) {
-            UIDisplayDelay();
-            int sel = UIDisplayMenuItemsObject.settingsIndexSelection;
-            if (sel == 0 && modbusBaudrateListIndex < modbusBaudrateListIndexLimit - 1) {
-                modbusBaudrateListIndex++;
-                deviceDataObject.modbusBaudrate = modbusBaudrateList[modbusBaudrateListIndex];
-                modbusSettingsNeedRestart = true;
-                modbusHandlerReloader();
-            } else if (sel == 1) {
-                modbusSlaveAddressAdd();
-                modbusSettingsNeedRestart = true;
-                modbusHandlerReloader();
-            } else if (sel == 2) {
-                deviceDataObject.modbusParity = (deviceDataObject.modbusParity + 1) % 3;
-                modbusSettingsNeedRestart = true;
-                modbusHandlerReloader();
-            } else if (sel == 3) {
-                deviceDataObject.ethDhcp = (deviceDataObject.ethDhcp == 1) ? 0 : 1;
-                ethSettingsNeedRestart = true;
-            }
-            UIDisplayNeedClear = true;
-        }
-        if (buttonStatus[BUTTON_LEFT] == LOW) {
-            UIDisplayDelay();
-            int sel = UIDisplayMenuItemsObject.settingsIndexSelection;
-            if (sel == 0 && modbusBaudrateListIndex > 0) {
-                modbusBaudrateListIndex--;
-                deviceDataObject.modbusBaudrate = modbusBaudrateList[modbusBaudrateListIndex];
-                modbusSettingsNeedRestart = true;
-                modbusHandlerReloader();
-            } else if (sel == 1) {
-                modbusSlaveAddressReduce();
-                modbusSettingsNeedRestart = true;
-                modbusHandlerReloader();
-            } else if (sel == 2) {
-                deviceDataObject.modbusParity = (deviceDataObject.modbusParity + 2) % 3;
-                modbusSettingsNeedRestart = true;
-                modbusHandlerReloader();
-            } else if (sel == 3) {
-                deviceDataObject.ethDhcp = (deviceDataObject.ethDhcp == 1) ? 0 : 1;
-                ethSettingsNeedRestart = true;
-            }
-            UIDisplayNeedClear = true;
-        }
-        if (buttonStatus[BUTTON_OK] == LOW) {
-            UIDisplayDelay();
-            int sel = UIDisplayMenuItemsObject.settingsIndexSelection;
-            if (sel == 4 && deviceDataObject.ethDhcp == 0) {
-                ipEditMode = true;
-                ipOctetIndex = 0;
-            } else if (sel == 5) {
-                UIDisplaySectionListObject = sectionMenu;
-                UIDisplayMenuItemsObject.settingsIndexSelection = 0;
-                UIDisplayMenuItemsObject.scrollOffset = 0;
-            }
-            UIDisplayNeedClear = true;
-        }
-        break;
-    case sectionMenuTotalizers:
-        if (buttonStatus[BUTTON_UP] == LOW) {
-            UIDisplayDelay();
-            if (UIDisplayMenuItemsObject.settingsIndexSelection > 0) UIDisplayMenuItemsObject.settingsIndexSelection--;
-            else UIDisplayMenuItemsObject.settingsIndexSelection = UIDisplayMenuItemsObject.settingsIndexLimit;
-            UIDisplayNeedClear = true;
-        }
-        if (buttonStatus[BUTTON_DOWN] == LOW) {
-            UIDisplayDelay();
-            if (UIDisplayMenuItemsObject.settingsIndexSelection < UIDisplayMenuItemsObject.settingsIndexLimit) UIDisplayMenuItemsObject.settingsIndexSelection++;
-            else { UIDisplayMenuItemsObject.settingsIndexSelection = 0; UIDisplayMenuItemsObject.scrollOffset = 0; }
-            UIDisplayNeedClear = true;
-        }
-        if (buttonStatus[BUTTON_OK] == LOW) {
-            UIDisplayDelay();
-            switch (UIDisplayMenuItemsObject.settingsIndexSelection) {
-            case 0: UIDisplayMenuItemsObject.settingsIndexTotalizersSelected = 1; UIDisplaySectionListObject = sectionMenuTotalizersSelectedRequestReset; break;
-            case 1: UIDisplayMenuItemsObject.settingsIndexTotalizersSelected = 2; UIDisplaySectionListObject = sectionMenuTotalizersSelectedRequestReset; break;
-            case 2: UIDisplaySectionListObject = sectionMenu; break;
-            }
-            UIDisplayMenuItemsObject.settingsIndexSelection = 0;
-            UIDisplayMenuItemsObject.scrollOffset = 0;
-            UIDisplayNeedClear = true;
-        }
-        break;
-    case sectionMenuTotalizersSelectedRequestReset:
-        if (buttonStatus[BUTTON_UP] == LOW) {
-            UIDisplayDelay();
-            if (UIDisplayMenuItemsObject.settingsIndexSelection > 0) UIDisplayMenuItemsObject.settingsIndexSelection--;
-            else UIDisplayMenuItemsObject.settingsIndexSelection = UIDisplayMenuItemsObject.settingsIndexLimit;
-            UIDisplayNeedClear = true;
-        }
-        if (buttonStatus[BUTTON_DOWN] == LOW) {
-            UIDisplayDelay();
-            if (UIDisplayMenuItemsObject.settingsIndexSelection < UIDisplayMenuItemsObject.settingsIndexLimit) UIDisplayMenuItemsObject.settingsIndexSelection++;
-            else { UIDisplayMenuItemsObject.settingsIndexSelection = 0; UIDisplayMenuItemsObject.scrollOffset = 0; }
-            UIDisplayNeedClear = true;
-        }
-        if (buttonStatus[BUTTON_OK] == LOW) {
-            UIDisplayDelay();
-            switch (UIDisplayMenuItemsObject.settingsIndexSelection) {
-            case 0: UIDisplayMenuTotalizersSelectedReset(); break;
-            case 1: UIDisplaySectionListObject = sectionMenuTotalizers; break;
-            }
-            UIDisplayMenuItemsObject.settingsIndexSelection = 0;
-            UIDisplayMenuItemsObject.scrollOffset = 0;
-            UIDisplayMenuItemsObject.settingsIndexTotalizersSelected = 0;
+static unsigned long lastButtonPressTime = 0;
+// Неблокирующий антидребезг: выходим сразу, если не прошло 120 мс с прошлого нажатия
+if (millis() - lastButtonPressTime < UIDisplayButtonTimeoutPressing) {
+return;
+}
+buttonStatus[BUTTON_RIGHT] = digitalRead(PIN_RIGHT);
+buttonStatus[BUTTON_UP]    = digitalRead(PIN_UP);
+buttonStatus[BUTTON_OK]    = digitalRead(PIN_OK);
+buttonStatus[BUTTON_LEFT]  = digitalRead(PIN_LEFT);
+buttonStatus[BUTTON_DOWN]  = digitalRead(PIN_DOWN);
+// Если ни одна кнопка не нажата — сразу выходим
+if (buttonStatus[BUTTON_RIGHT] == HIGH &&
+buttonStatus[BUTTON_UP]    == HIGH &&
+buttonStatus[BUTTON_OK]    == HIGH &&
+buttonStatus[BUTTON_LEFT]  == HIGH &&
+buttonStatus[BUTTON_DOWN]  == HIGH) {
+return;
+}
+// Фиксируем время срабатывания кнопки (вместо delay)
+lastButtonPressTime = millis();
+switch (UIDisplaySectionListObject)
+{
+case sectionDefault:
+if (buttonStatus[BUTTON_UP] == LOW && buttonStatus[BUTTON_DOWN] == LOW &&
+buttonStatus[BUTTON_RIGHT] == LOW && buttonStatus[BUTTON_LEFT] == LOW) {
+UIDisplaySectionListObject = sectionVoid;
+UIDisplayNeedClear = true;
+} else if (buttonStatus[BUTTON_OK] == LOW) {
+UIDisplaySectionListObject = sectionMenu;
+UIDisplayNeedClear = true;
+}
+break;
+case sectionMenu:
+if (buttonStatus[BUTTON_UP] == LOW) {
+if (UIDisplayMenuItemsObject.settingsIndexSelection > 0) {
+UIDisplayMenuItemsObject.settingsIndexSelection--;
+} else {
+UIDisplayMenuItemsObject.settingsIndexSelection = UIDisplayMenuItemsObject.settingsIndexLimit;
+}
+UIDisplayNeedClear = true;
+} else if (buttonStatus[BUTTON_DOWN] == LOW) {
+if (UIDisplayMenuItemsObject.settingsIndexSelection < UIDisplayMenuItemsObject.settingsIndexLimit) {
+UIDisplayMenuItemsObject.settingsIndexSelection++;
+} else {
+UIDisplayMenuItemsObject.settingsIndexSelection = 0;
+UIDisplayMenuItemsObject.scrollOffset = 0;
+}
+UIDisplayNeedClear = true;
+} else if (buttonStatus[BUTTON_OK] == LOW) {
+switch (UIDisplayMenuItemsObject.settingsIndexSelection) {
+case 0: UIDisplaySectionListObject = sectionMenuConnections; break;
+case 1: UIDisplaySectionListObject = sectionMenuTotalizers; break;
+case 2: UIDisplaySectionListObject = sectionMenuInformations; break;
+case 3: UIDisplaySectionListObject = sectionMenuCountMode; break;
+case 4: UIDisplaySectionListObject = sectionDefault; break;
+}
+UIDisplayMenuItemsObject.settingsIndexSelection = 0;
+UIDisplayMenuItemsObject.scrollOffset = 0;
+UIDisplayNeedClear = true;
+}
+break;
+case sectionMenuConnections:
+if (ipEditMode) {
+if (buttonStatus[BUTTON_UP] == LOW) {
+deviceDataObject.ethIp[ipOctetIndex] = deviceDataObject.ethIp[ipOctetIndex] + 1;
+UIDisplayNeedClear = true;
+} else if (buttonStatus[BUTTON_DOWN] == LOW) {
+deviceDataObject.ethIp[ipOctetIndex] = deviceDataObject.ethIp[ipOctetIndex] - 1;
+UIDisplayNeedClear = true;
+} else if (buttonStatus[BUTTON_RIGHT] == LOW) {
+ipOctetIndex = (ipOctetIndex + 1) % 4;
+UIDisplayNeedClear = true;
+} else if (buttonStatus[BUTTON_LEFT] == LOW) {
+ipOctetIndex = (ipOctetIndex + 3) % 4;
+UIDisplayNeedClear = true;
+} else if (buttonStatus[BUTTON_OK] == LOW) {
+ipEditMode = false;
+ethSettingsNeedRestart = true;
+UIDisplayNeedClear = true;
+}
+break;
+}
+if (buttonStatus[BUTTON_UP] == LOW) {
+if (UIDisplayMenuItemsObject.settingsIndexSelection > 0) UIDisplayMenuItemsObject.settingsIndexSelection--;
+else UIDisplayMenuItemsObject.settingsIndexSelection = UIDisplayMenuItemsObject.settingsIndexLimit;
+UIDisplayNeedClear = true;
+} else if (buttonStatus[BUTTON_DOWN] == LOW) {
+if (UIDisplayMenuItemsObject.settingsIndexSelection < UIDisplayMenuItemsObject.settingsIndexLimit) UIDisplayMenuItemsObject.settingsIndexSelection++;
+else { UIDisplayMenuItemsObject.settingsIndexSelection = 0; UIDisplayMenuItemsObject.scrollOffset = 0; }
+UIDisplayNeedClear = true;
+} else if (buttonStatus[BUTTON_RIGHT] == LOW) {
+int sel = UIDisplayMenuItemsObject.settingsIndexSelection;
+if (sel == 0 && modbusBaudrateListIndex < modbusBaudrateListIndexLimit - 1) {
+modbusBaudrateListIndex++;
+deviceDataObject.modbusBaudrate = modbusBaudrateList[modbusBaudrateListIndex];
+modbusSettingsNeedRestart = true;
+} else if (sel == 1) {
+modbusSlaveAddressAdd();
+modbusSettingsNeedRestart = true;
+} else if (sel == 2) {
+deviceDataObject.modbusParity = (deviceDataObject.modbusParity + 1) % 3;
+modbusSettingsNeedRestart = true;
+} else if (sel == 3) {
+deviceDataObject.ethDhcp = (deviceDataObject.ethDhcp == 1) ? 0 : 1;
+ethSettingsNeedRestart = true;
+}
+UIDisplayNeedClear = true;
+} else if (buttonStatus[BUTTON_LEFT] == LOW) {
+int sel = UIDisplayMenuItemsObject.settingsIndexSelection;
+if (sel == 0 && modbusBaudrateListIndex > 0) {
+modbusBaudrateListIndex--;
+deviceDataObject.modbusBaudrate = modbusBaudrateList[modbusBaudrateListIndex];
+modbusSettingsNeedRestart = true;
+} else if (sel == 1) {
+modbusSlaveAddressReduce();
+modbusSettingsNeedRestart = true;
+} else if (sel == 2) {
+deviceDataObject.modbusParity = (deviceDataObject.modbusParity + 2) % 3;
+modbusSettingsNeedRestart = true;
+} else if (sel == 3) {
+deviceDataObject.ethDhcp = (deviceDataObject.ethDhcp == 1) ? 0 : 1;
+ethSettingsNeedRestart = true;
+}
+UIDisplayNeedClear = true;
+} else if (buttonStatus[BUTTON_OK] == LOW) {
+int sel = UIDisplayMenuItemsObject.settingsIndexSelection;
+if (sel == 4 && deviceDataObject.ethDhcp == 0) {
+ipEditMode = true;
+ipOctetIndex = 0;
+} else if (sel == 5) {
+UIDisplaySectionListObject = sectionMenu;
+UIDisplayMenuItemsObject.settingsIndexSelection = 0;
+UIDisplayMenuItemsObject.scrollOffset = 0;
+}
+UIDisplayNeedClear = true;
+}
+break;
+case sectionMenuTotalizers:
+if (buttonStatus[BUTTON_UP] == LOW) {
+if (UIDisplayMenuItemsObject.settingsIndexSelection > 0) UIDisplayMenuItemsObject.settingsIndexSelection--;
+else UIDisplayMenuItemsObject.settingsIndexSelection = UIDisplayMenuItemsObject.settingsIndexLimit;
+UIDisplayNeedClear = true;
+} else if (buttonStatus[BUTTON_DOWN] == LOW) {
+if (UIDisplayMenuItemsObject.settingsIndexSelection < UIDisplayMenuItemsObject.settingsIndexLimit) UIDisplayMenuItemsObject.settingsIndexSelection++;
+else { UIDisplayMenuItemsObject.settingsIndexSelection = 0; UIDisplayMenuItemsObject.scrollOffset = 0; }
+UIDisplayNeedClear = true;
+} else if (buttonStatus[BUTTON_OK] == LOW) {
+switch (UIDisplayMenuItemsObject.settingsIndexSelection) {
+case 0: UIDisplayMenuItemsObject.settingsIndexTotalizersSelected = 1; UIDisplaySectionListObject = sectionMenuTotalizersSelectedRequestReset; break;
+case 1: UIDisplayMenuItemsObject.settingsIndexTotalizersSelected = 2; UIDisplaySectionListObject = sectionMenuTotalizersSelectedRequestReset; break;
+case 2: UIDisplaySectionListObject = sectionMenu; break;
+}
+UIDisplayMenuItemsObject.settingsIndexSelection = 0;
+UIDisplayMenuItemsObject.scrollOffset = 0;
+UIDisplayNeedClear = true;
+}
+break;
+case sectionMenuTotalizersSelectedRequestReset:
+if (buttonStatus[BUTTON_UP] == LOW) {
+if (UIDisplayMenuItemsObject.settingsIndexSelection > 0) UIDisplayMenuItemsObject.settingsIndexSelection--;
+else UIDisplayMenuItemsObject.settingsIndexSelection = UIDisplayMenuItemsObject.settingsIndexLimit;
+UIDisplayNeedClear = true;
+} else if (buttonStatus[BUTTON_DOWN] == LOW) {
+if (UIDisplayMenuItemsObject.settingsIndexSelection < UIDisplayMenuItemsObject.settingsIndexLimit) UIDisplayMenuItemsObject.settingsIndexSelection++;
+else { UIDisplayMenuItemsObject.settingsIndexSelection = 0; UIDisplayMenuItemsObject.scrollOffset = 0; }
+UIDisplayNeedClear = true;
+} else if (buttonStatus[BUTTON_OK] == LOW) {
+switch (UIDisplayMenuItemsObject.settingsIndexSelection) {
+case 0: UIDisplayMenuTotalizersSelectedReset(); break;
+case 1: UIDisplaySectionListObject = sectionMenuTotalizers; break;
+}
+UIDisplayMenuItemsObject.settingsIndexSelection = 0;
+UIDisplayMenuItemsObject.scrollOffset = 0;
+UIDisplayMenuItemsObject.settingsIndexTotalizersSelected = 0;
 UIDisplayNeedClear = true;
 }
 break;
 case sectionMenuInformations:
 if (buttonStatus[BUTTON_UP] == LOW || buttonStatus[BUTTON_DOWN] == LOW) {
-UIDisplayDelay();
 UIDisplayNeedClear = true;
-}
-if (buttonStatus[BUTTON_OK] == LOW) {
-UIDisplayDelay();
+} else if (buttonStatus[BUTTON_OK] == LOW) {
 UIDisplaySectionListObject = sectionMenu;
 UIDisplayMenuItemsObject.settingsIndexSelection = 0;
 UIDisplayMenuItemsObject.scrollOffset = 0;
@@ -673,19 +630,14 @@ UIDisplayNeedClear = true;
 break;
 case sectionMenuCountMode:
 if (buttonStatus[BUTTON_UP] == LOW) {
-UIDisplayDelay();
 if (UIDisplayMenuItemsObject.settingsIndexSelection > 0) UIDisplayMenuItemsObject.settingsIndexSelection--;
 else UIDisplayMenuItemsObject.settingsIndexSelection = UIDisplayMenuItemsObject.settingsIndexLimit;
 UIDisplayNeedClear = true;
-}
-if (buttonStatus[BUTTON_DOWN] == LOW) {
-UIDisplayDelay();
+} else if (buttonStatus[BUTTON_DOWN] == LOW) {
 if (UIDisplayMenuItemsObject.settingsIndexSelection < UIDisplayMenuItemsObject.settingsIndexLimit) UIDisplayMenuItemsObject.settingsIndexSelection++;
 else UIDisplayMenuItemsObject.settingsIndexSelection = 0;
 UIDisplayNeedClear = true;
-}
-if (buttonStatus[BUTTON_RIGHT] == LOW || buttonStatus[BUTTON_LEFT] == LOW) {
-UIDisplayDelay();
+} else if (buttonStatus[BUTTON_RIGHT] == LOW || buttonStatus[BUTTON_LEFT] == LOW) {
 if (UIDisplayMenuItemsObject.settingsIndexSelection == 0) {
 counterMode = (counterMode == COUNTER_MODE_AUTO) ? COUNTER_MODE_MANUAL : COUNTER_MODE_AUTO;
 counterModeApply();
@@ -696,9 +648,7 @@ UIDisplayMenuItemsObject.settingsIndexSelection = 1;
 counterManualDirection = (counterManualDirection == COUNTER_DIR_FORWARD) ? COUNTER_DIR_BACKWARD : COUNTER_DIR_FORWARD;
 }
 UIDisplayNeedClear = true;
-}
-if (buttonStatus[BUTTON_OK] == LOW) {
-UIDisplayDelay();
+} else if (buttonStatus[BUTTON_OK] == LOW) {
 int backIndex = (counterMode == COUNTER_MODE_AUTO) ? 1 : 2;
 if (UIDisplayMenuItemsObject.settingsIndexSelection == backIndex) {
 UIDisplaySectionListObject = sectionMenu;
@@ -708,14 +658,11 @@ UIDisplayNeedClear = true;
 }
 break;
 case sectionVoid:
-if (buttonStatus[BUTTON_OK] == LOW || buttonStatus[BUTTON_UP] == LOW || buttonStatus[BUTTON_DOWN] == LOW || buttonStatus[BUTTON_RIGHT] == LOW || buttonStatus[BUTTON_LEFT] == LOW) {
-UIDisplayDelay();
 UIDisplaySectionListObject = sectionDefault;
 UIDisplayNeedClear = true;
-}
 break;
 }
 }
 void UIDisplayDelay() {
-    delay(UIDisplayButtonTimeoutPressing);
+// Оставлено пустым для совместимости с UI.h, антидребезг теперь неблокирующий
 }

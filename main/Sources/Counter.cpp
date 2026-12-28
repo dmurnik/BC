@@ -152,7 +152,7 @@ void sensorsInitialize() {
     // Настройка аппаратного таймера ESP32 (Arduino core 3.x: частота 1 МГц = 1 тик = 1 мкс)
     sensorPollTimer = timerBegin(1000000);
     timerAttachInterrupt(sensorPollTimer, &onSensorTimer);
-    timerAlarm(sensorPollTimer, 500, true, 0); // Каждые 1000 мкс (1 мс)
+    timerAlarm(sensorPollTimer, 200, true, 0); // Каждые 200 мкс (1 мс)
 }
 
 void sensorsAttachAuto() {

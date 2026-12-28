@@ -205,14 +205,30 @@ void modbusInitialize() {
 }
 
 void modbusHandlerReloader() {
-  if(!deviceDataObjectIsBusy && modbusSettingsNeedRestart) {
-    deviceDataObjectIsBusy = true;
+  static unsigned long lastSettingsChangeTime = 0;
+  static bool waitingToApply = false;
+
+  if (modbusSettingsNeedRestart) {
+    modbusSettingsNeedRestart = false;
+    lastSettingsChangeTime = millis();
+    waitingToApply = true;
+    
+    // Сразу обновляем регистры, чтобы на экране и в Modbus отображались актуальные цифры
+    portENTER_CRITICAL(&modbusMux);
+    au16data[0] = deviceDataObject.modbusSlaveAddress;
+    au16data[1] = (deviceDataObject.modbusBaudrate >> 16) & 0xFFFF;
+    au16data[2] = deviceDataObject.modbusBaudrate & 0xFFFF;
+    portEXIT_CRITICAL(&modbusMux);
+  }
+
+  // Применяем настройки UART только через 400 мс после последнего нажатия кнопки (без delay!)
+  if (waitingToApply && (millis() - lastSettingsChangeTime >= 400)) {
+    waitingToApply = false;
 
     modbusSlaveAddressValueCurrent = deviceDataObject.modbusSlaveAddress;
     modbusBaudrateValueCurrent = deviceDataObject.modbusBaudrate;
 
     Serial1.end();
-    delay(50);
     uint32_t parityConfig;
     switch (deviceDataObject.modbusParity) {
       case 0: parityConfig = SERIAL_8N1; break;
@@ -232,32 +248,37 @@ void modbusHandlerReloader() {
     slave.setT35(t35);
     slave.start();
 
-    portENTER_CRITICAL(&modbusMux);
-    au16data[0] = deviceDataObject.modbusSlaveAddress;
-    au16data[1] = (deviceDataObject.modbusBaudrate >> 16) & 0xFFFF;
-    au16data[2] = deviceDataObject.modbusBaudrate & 0xFFFF;
-    portEXIT_CRITICAL(&modbusMux);
-
     if (UIDisplaySectionListObject == sectionDefault) UIDisplayNeedClear = true;
-    deviceDataObjectIsBusy = false;
-    modbusSettingsNeedRestart = false;
   }
 }
 
-void modbusHandlerListener() {
-  // На Core 1 остался только быстрый RS-485 (Modbus RTU)
-  uint16_t localRegs[length];
 
+
+void modbusHandlerListener() {
+  uint16_t localRegs[length];
+  uint16_t beforePoll[length];
+
+  // Копируем регистры за ~1 микросекунду
   portENTER_CRITICAL(&modbusMux);
   memcpy(localRegs, au16data, sizeof(localRegs));
   portEXIT_CRITICAL(&modbusMux);
 
+  memcpy(beforePoll, localRegs, sizeof(localRegs));
+
+  // Опрос RS-485 идет БЕЗ блокировки прерываний!
   slave.poll(localRegs, length);
 
+  // Записываем обратно ТОЛЬКО те регистры, которые изменил мастер по RS-485
   portENTER_CRITICAL(&modbusMux);
-  memcpy(au16data, localRegs, sizeof(localRegs));
+  for (int i = 0; i < length; i++) {
+    if (localRegs[i] != beforePoll[i]) {
+      au16data[i] = localRegs[i];
+    }
+  }
   portEXIT_CRITICAL(&modbusMux);
 }
+
+
 
 void modbusHandlerResponse() {
   portENTER_CRITICAL(&modbusMux);
