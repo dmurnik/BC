@@ -14,10 +14,12 @@
 #define W5500_MOSI_PIN 41
 #define W5500_CS_PIN   42
 
-extern bool ethSettingsNeedRestart;
+extern volatile bool ethSettingsNeedRestart;
+
 IPAddress ethGetCurrentIp();
 bool ethIsConnected();
 void ethRestart();
+void ethStartTask(); // Запуск сетевой задачи на Core 0
 
 extern uint16_t au16data[length];
 extern int modbusBaudrateListIndex;
@@ -29,17 +31,11 @@ extern bool modbusSettingsNeedRestart;
 extern byte modbusSlaveAddressValueCurrent;
 extern uint32_t modbusBaudrateValueCurrent;
 
-
 void modbusInitialize();
-
 void modbusHandlerReloader();
-
 void modbusHandlerListener();
-
 void modbusHandlerResponse();
-
 void modbusUpdaterRequest();
-
 void modbusUpdater();
 
 #endif

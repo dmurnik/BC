@@ -3,16 +3,33 @@
 
 byte ethMac[] = { 0xDE, 0xAD, 0xBE, 0xEF, 0xFE, 0x07 };
 ModbusEthernet mbTCP;
-bool ethSettingsNeedRestart = false;
-static bool ethInitialized = false;
+volatile bool ethSettingsNeedRestart = false;
+static volatile bool ethInitialized = false;
 static unsigned long ethLastCheck = 0;
 static IPAddress cachedIp(0, 0, 0, 0);
 static EthernetLinkStatus lastLinkStatus = Unknown;
 
+// Защита от зависания при недоступном DHCP
+static bool dhcpFailed = false;
+static unsigned long lastDhcpRetry = 0;
+
+portMUX_TYPE modbusMux = portMUX_INITIALIZER_UNLOCKED;
+uint16_t au16data[length] = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+
+int modbusBaudrateListIndex = 3;
+const int modbusBaudrateListIndexLimit = 8;
+uint32_t modbusBaudrateList[modbusBaudrateListIndexLimit] = { 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200 };
+bool modbusBaudrateValueFound = false;
+bool modbusSettingsNeedRestart = true;
+
+byte modbusSlaveAddressValueCurrent = 0;
+unsigned long modbusBaudrateValueCurrent = 0;
+
+ModbusRTU slave(modbusSlaveAddressValueCurrent, Serial1, modbusPin);
+
 bool ethIsConnected() {
   if (!ethInitialized) return false;
-  if (Ethernet.hardwareStatus() == EthernetNoHardware) return false;
-  return (Ethernet.linkStatus() == LinkON);
+  return (lastLinkStatus == LinkON);
 }
 
 IPAddress ethGetCurrentIp() {
@@ -22,14 +39,19 @@ IPAddress ethGetCurrentIp() {
   return cachedIp;
 }
 
-// Вспомогательная функция: запрашивает IP по DHCP или ставит Static БЕЗ аппаратного сброса W5500
 static void ethConfigureNetwork() {
   if (deviceDataObject.ethDhcp == 1) {
-    if (Ethernet.begin(ethMac, 4000, 1000) == 0) {
+    // Таймаут ожидания DHCP 3000 мс вместо 800 мс
+    if (Ethernet.begin(ethMac, 3000, 1000) == 0) {
+      dhcpFailed = true;
+      lastDhcpRetry = millis();
       IPAddress fallbackIp(deviceDataObject.ethIp[0], deviceDataObject.ethIp[1], deviceDataObject.ethIp[2], deviceDataObject.ethIp[3]);
       Ethernet.begin(ethMac, fallbackIp);
+    } else {
+      dhcpFailed = false;
     }
   } else {
+    dhcpFailed = false;
     IPAddress staticIp(deviceDataObject.ethIp[0], deviceDataObject.ethIp[1], deviceDataObject.ethIp[2], deviceDataObject.ethIp[3]);
     Ethernet.begin(ethMac, staticIp);
   }
@@ -37,24 +59,22 @@ static void ethConfigureNetwork() {
 }
 
 void ethRestart() {
-  // Аппаратный сброс делаем ТОЛЬКО один раз при старте устройства
   if (!ethInitialized) {
     pinMode(W5500_RST_PIN, OUTPUT);
     digitalWrite(W5500_RST_PIN, LOW);
-    delay(20);
+    vTaskDelay(pdMS_TO_TICKS(20));
     digitalWrite(W5500_RST_PIN, HIGH);
-    delay(150);
+    vTaskDelay(pdMS_TO_TICKS(150));
 
     SPI.begin(W5500_SCLK_PIN, W5500_MISO_PIN, W5500_MOSI_PIN, W5500_CS_PIN);
     Ethernet.init(W5500_CS_PIN);
   }
 
   if (Ethernet.hardwareStatus() != EthernetNoHardware) {
-    // При первом старте ждем до 1.5 сек, вдруг кабель уже воткнут
     if (!ethInitialized) {
       unsigned long linkWait = millis();
       while (Ethernet.linkStatus() == LinkOFF && (millis() - linkWait < 1500)) {
-        delay(50);
+        vTaskDelay(pdMS_TO_TICKS(50));
       }
     }
 
@@ -71,28 +91,102 @@ void ethRestart() {
 
   if (!ethInitialized) {
     mbTCP.server(502);
+    portENTER_CRITICAL(&modbusMux);
     for (int i = 0; i < length; i++) {
       mbTCP.addHreg(i, au16data[i]);
     }
+    portEXIT_CRITICAL(&modbusMux);
     ethInitialized = true;
   }
   ethSettingsNeedRestart = false;
 }
 
-portMUX_TYPE modbusMux = portMUX_INITIALIZER_UNLOCKED;
+// Задача FreeRTOS для Core 0
+static void ethTaskLoop(void *pvParameters) {
+  ethRestart(); // Инициализируем W5500 прямо на Core 0
 
-uint16_t au16data[length] = { 0, 0, 0, 0, 0, 0, 0, 0, 0 };
+  for (;;) {
+    if (ethSettingsNeedRestart) {
+      ethRestart();
+    }
 
-int modbusBaudrateListIndex = 3;
-const int modbusBaudrateListIndexLimit = 8;
-uint32_t modbusBaudrateList[modbusBaudrateListIndexLimit] = { 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200 };
-bool modbusBaudrateValueFound = false;
-bool modbusSettingsNeedRestart = true;
+    if (Ethernet.hardwareStatus() != EthernetNoHardware) {
+      EthernetLinkStatus currentLink = Ethernet.linkStatus();
 
-byte modbusSlaveAddressValueCurrent = 0;
-unsigned long modbusBaudrateValueCurrent = 0;
+      // Реакция на втыкание и выдергивание кабеля
+      if (currentLink != lastLinkStatus) {
+        static unsigned long linkChangeTimer = 0;
+        if (linkChangeTimer == 0) {
+          linkChangeTimer = millis();
+        } else if (millis() - linkChangeTimer >= 500) {
+          linkChangeTimer = 0;
+          lastLinkStatus = currentLink;
 
-ModbusRTU slave(modbusSlaveAddressValueCurrent, Serial1, modbusPin);
+          if (currentLink == LinkON) {
+            ethConfigureNetwork();
+          } else {
+            cachedIp = IPAddress(0, 0, 0, 0);
+          }
+        }
+      }
+
+      // Продление аренды DHCP и обновление кэша IP раз в 5 секунд
+      if (millis() - ethLastCheck > 5000) {
+        ethLastCheck = millis();
+        if (deviceDataObject.ethDhcp == 1 && currentLink == LinkON) {
+          if (!dhcpFailed) {
+            Ethernet.maintain();
+          } else if (millis() - lastDhcpRetry > 60000) {
+            // Если DHCP лежал, пробуем снова не чаще раза в минуту
+            ethConfigureNetwork();
+          }
+        }
+        if (currentLink == LinkON) {
+          cachedIp = Ethernet.localIP();
+        }
+      }
+
+      // Обслуживаем Modbus TCP сокеты
+      if (currentLink == LinkON && cachedIp != IPAddress(0, 0, 0, 0)) {
+        uint16_t localRegs[length];
+
+        portENTER_CRITICAL(&modbusMux);
+        memcpy(localRegs, au16data, sizeof(localRegs));
+        portEXIT_CRITICAL(&modbusMux);
+
+        for (int i = 0; i < length; i++) {
+          mbTCP.Hreg(i, localRegs[i]);
+        }
+
+        mbTCP.task();
+
+        portENTER_CRITICAL(&modbusMux);
+        for (int i = 0; i < length; i++) {
+          uint16_t tcpVal = mbTCP.Hreg(i);
+          if (tcpVal != localRegs[i]) {
+            au16data[i] = tcpVal;
+          }
+        }
+        portEXIT_CRITICAL(&modbusMux);
+      }
+    }
+
+    // Обязательная пауза 2 мс, чтобы не сработал Watchdog ядра Core 0
+    vTaskDelay(pdMS_TO_TICKS(2));
+  }
+}
+
+void ethStartTask() {
+  xTaskCreatePinnedToCore(
+    ethTaskLoop,   // Функция задачи
+    "EthW5500",    // Имя для отладки
+    8192,          // Размер стека (8 КБ с запасом для TCP/IP)
+    NULL,          // Параметры
+    1,             // Приоритет
+    NULL,          // Хэндл задачи
+    0              // Ядро Core 0
+  );
+}
 
 void modbusInitialize() {
   deviceDataObjectIsBusy = false;
@@ -107,7 +201,7 @@ void modbusInitialize() {
 
   modbusHandlerReloader();
   modbusHandlerResponse();
-  ethRestart();
+  ethStartTask(); // Запускаем W5500 на втором ядре
 }
 
 void modbusHandlerReloader() {
@@ -138,9 +232,11 @@ void modbusHandlerReloader() {
     slave.setT35(t35);
     slave.start();
 
+    portENTER_CRITICAL(&modbusMux);
     au16data[0] = deviceDataObject.modbusSlaveAddress;
     au16data[1] = (deviceDataObject.modbusBaudrate >> 16) & 0xFFFF;
     au16data[2] = deviceDataObject.modbusBaudrate & 0xFFFF;
+    portEXIT_CRITICAL(&modbusMux);
 
     if (UIDisplaySectionListObject == sectionDefault) UIDisplayNeedClear = true;
     deviceDataObjectIsBusy = false;
@@ -149,84 +245,50 @@ void modbusHandlerReloader() {
 }
 
 void modbusHandlerListener() {
-  // 1. Обслуживаем RS-485 (Modbus RTU)
-  slave.poll(au16data, length);
+  // На Core 1 остался только быстрый RS-485 (Modbus RTU)
+  uint16_t localRegs[length];
 
-  // 2. Обслуживаем W5500 (Modbus TCP)
-  if (ethInitialized) {
-    if (ethSettingsNeedRestart) {
-      ethRestart();
-    }
+  portENTER_CRITICAL(&modbusMux);
+  memcpy(localRegs, au16data, sizeof(localRegs));
+  portEXIT_CRITICAL(&modbusMux);
 
-    if (Ethernet.hardwareStatus() == EthernetNoHardware) {
-      return;
-    }
+  slave.poll(localRegs, length);
 
-    EthernetLinkStatus currentLink = Ethernet.linkStatus();
-
-    // Реакция на втыкание и выдергивание кабеля (без аппаратного сброса RST!)
-    if (currentLink != lastLinkStatus) {
-      static unsigned long linkChangeTimer = 0;
-      if (linkChangeTimer == 0) {
-        linkChangeTimer = millis(); // Засекаем момент изменения линка
-      } else if (millis() - linkChangeTimer >= 500) {
-        // Состояние держится стабильно 500 мс — применяем
-        linkChangeTimer = 0;
-        lastLinkStatus = currentLink;
-
-        if (currentLink == LinkON) {
-          ethConfigureNetwork();
-        } else {
-          cachedIp = IPAddress(0, 0, 0, 0);
-        }
-      }
-    }
-
-    // Продление аренды DHCP и обновление кэша IP раз в 5 секунд
-    if (millis() - ethLastCheck > 5000) {
-      ethLastCheck = millis();
-      if (deviceDataObject.ethDhcp == 1 && currentLink == LinkON) {
-        Ethernet.maintain();
-      }
-      if (currentLink == LinkON) {
-        cachedIp = Ethernet.localIP();
-      }
-    }
-
-    // Обслуживаем TCP-сокеты ТОЛЬКО при наличии кабеля и полученного IP
-    if (currentLink == LinkON && cachedIp != IPAddress(0, 0, 0, 0)) {
-      for (int i = 0; i < length; i++) {
-        mbTCP.Hreg(i, au16data[i]);
-      }
-
-      mbTCP.task();
-
-      for (int i = 0; i < length; i++) {
-        uint16_t tcpVal = mbTCP.Hreg(i);
-        if (tcpVal != au16data[i]) {
-          au16data[i] = tcpVal;
-        }
-      }
-    }
-  }
+  portENTER_CRITICAL(&modbusMux);
+  memcpy(au16data, localRegs, sizeof(localRegs));
+  portEXIT_CRITICAL(&modbusMux);
 }
 
 void modbusHandlerResponse() {
+  portENTER_CRITICAL(&modbusMux);
   au16data[3] = (deviceDataObject.totalizerCommon >> 16) & 0xFFFF;
   au16data[4] = deviceDataObject.totalizerCommon & 0xFFFF;
   au16data[5] = (deviceDataObject.totalizerDirect >> 16) & 0xFFFF;
   au16data[6] = deviceDataObject.totalizerDirect & 0xFFFF;
   au16data[7] = (deviceDataObject.totalizerReverse >> 16) & 0xFFFF;
   au16data[8] = deviceDataObject.totalizerReverse & 0xFFFF;
+  portEXIT_CRITICAL(&modbusMux);
 }
 
 void modbusUpdater() {
-  if (au16data[0] != deviceDataObject.modbusSlaveAddress || (((uint32_t)au16data[1] << 16) | au16data[2]) != deviceDataObject.modbusBaudrate) {
-    if (au16data[0] >= 1 && au16data[0] <= 247) {
-      deviceDataObject.modbusSlaveAddress = au16data[0];
+  uint16_t reg0, reg1, reg2, reg5, reg6, reg7, reg8;
+
+  portENTER_CRITICAL(&modbusMux);
+  reg0 = au16data[0];
+  reg1 = au16data[1];
+  reg2 = au16data[2];
+  reg5 = au16data[5];
+  reg6 = au16data[6];
+  reg7 = au16data[7];
+  reg8 = au16data[8];
+  portEXIT_CRITICAL(&modbusMux);
+
+  if (reg0 != deviceDataObject.modbusSlaveAddress || (((uint32_t)reg1 << 16) | reg2) != deviceDataObject.modbusBaudrate) {
+    if (reg0 >= 1 && reg0 <= 247) {
+      deviceDataObject.modbusSlaveAddress = reg0;
     }
 
-    unsigned long modbusBaudrateNewBuffer = ((uint32_t)au16data[1] << 16) | au16data[2];
+    unsigned long modbusBaudrateNewBuffer = ((uint32_t)reg1 << 16) | reg2;
     if (modbusBaudrateNewBuffer != deviceDataObject.modbusBaudrate) {
       deviceDataObject.modbusBaudrate = modbusBaudrateNewBuffer;
     }
@@ -237,8 +299,8 @@ void modbusUpdater() {
   modbusHandlerReloader();
 
   if (deviceDataShadowObject.resetRequestExternal) {
-    deviceDataShadowObject.totalizerDirect = ((uint32_t)au16data[5] << 16) | au16data[6];
-    deviceDataShadowObject.totalizerReverse = ((uint32_t)au16data[7] << 16) | au16data[8];
+    deviceDataShadowObject.totalizerDirect = ((uint32_t)reg5 << 16) | reg6;
+    deviceDataShadowObject.totalizerReverse = ((uint32_t)reg7 << 16) | reg8;
   }
 
   unsigned long totalizerDirectCurrentBuffer = deviceDataObject.totalizerDirect;
@@ -254,11 +316,9 @@ void modbusUpdater() {
       if (deviceDataShadowObject.totalizerDirect == 0) deviceDataObject.totalizerDirect = deviceDataShadowObject.totalizerDirect;
       if (deviceDataShadowObject.totalizerReverse == 0) deviceDataObject.totalizerReverse = deviceDataShadowObject.totalizerReverse;
       portEXIT_CRITICAL(&modbusMux);
-
       if (UIDisplaySectionListObject == sectionDefault) UIDisplayNeedClear = true;
       deviceDataShadowObject.resetRequestExternal = true;
+      }
     }
-  }
-
-  modbusHandlerResponse();
+modbusHandlerResponse();
 }
